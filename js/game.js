@@ -1,0 +1,560 @@
+/* Rätsel-Bildschirm: Brett, Eingabe, Tipp, Sterne, Sieg. */
+(function () {
+  'use strict';
+
+  const LF = window.LF;
+  const Gen = window.LichtGen;
+  const save = LF.save;
+  const EMPTY = 0;
+  const MARK = 1;
+  const LIGHT = 2;
+
+  // Gut unterscheidbare Feldfarben, bewusst ohne Gelb (das gehört den Lichtern).
+  // Fassung 06.12.2026 (helles Brett): klare, weiche Töne – Aprikose, Himmelblau, Blattgrün, Veilchen, Orchidee, Petrol, Nebelblau, Ziegel, Kobalt, Senf.
+  const COLORS = ['#ef9a6a', '#6eb3e0', '#8fcb7d', '#a088d8', '#ea8fb6', '#4fb3a8', '#aab8d2', '#c9655f', '#6f86d6', '#cfc35e'];
+
+  const $ = (id) => document.getElementById(id);
+  const board = $('board');
+  const els = {
+    level: $('levelLabel'), size: $('sizeLabel'), count: $('lightCount'), timer: $('timer'), msg: $('message'), stars: $('liveStars'),
+    undo: $('undoBtn'), hint: $('hintBtn'), reset: $('resetBtn'), auto: $('autoBtn'),
+    help: $('helpDialog'), win: $('winDialog'),
+  };
+
+  let job = null;
+  let puzzle = null;   // { n, regions, solution }
+  let n = 0;
+  let cells = [];
+  let cellEls = [];
+  let undoStack = [];  // jeder Schritt = [[index, alterWert], ...]
+  let elapsed = 0;
+  let running = false;
+  let won = false;
+  let hints = 0;
+  let mistake = false; // gab es je ein rotes Licht? (seit den Leben nur noch für alte Spielstände)
+  // Leben (Spieler 07.12.2026: „Wenn ich mal was falsches doppel anklicke dann soll es als falsch angestrichen werden mit Leben Abzug“):
+  // Ein Licht auf einem Feld, das nicht zur Lösung gehört, wird sofort zum roten Kreuz (bleibt fest) und kostet ein Leben.
+  // 3 Leben je Schicht; Sterne = übrige Leben (Tipp: höchstens 1). Kein Leben mehr: Schicht verloren, kein Lohn, Tag vorbei.
+  const LIVES = 3;
+  let lives = LIVES;
+  let wrong = new Set(); // Felder, die als falsch angestrichen sind
+  let lost = false;
+  let hadBad = false;
+  let msgTimer = 0;
+
+  const dotsOn = () => !!(save.owned && save.owned.punkte && save.autoMarks);
+  const PUZZLE_LEVEL = { 1: 1, 2: 2, 3: 2, 4: 3, 5: 3 };
+  const GEN_VERSION = 2;
+
+  LF.startShift = function (jobId) {
+    job = LF.job(jobId);
+    const stored = save.board && save.board.job === jobId ? save.board : null;
+    n = job.size;
+    // Brett und Himmel passen sich der Lebensstufe an (style.css „je Lebensstufe“).
+    $('play').dataset.stufe = Math.max(1, Math.min(5, save.chapter || 1));
+    // Spielstein ist ein gemaltes Ding, das zum Job passt (Spieler 06.12.2026: „nicht überall sein Gesicht
+    // sondern was auch zum Job passt“; Bilder img/job_<id>.webp aus tools/job_dinge_schneiden.js).
+    // Die Brustbilder img/brust_*.webp (frühere Fassung) bleiben liegen, werden aber nicht mehr gezeigt.
+    // Auf #play gesetzt, damit auch die Anleitung unter dem Brett das Ding zeigen kann.
+    $('play').style.setProperty('--kopf', 'url(img/job_' + job.id + '.webp)');
+    const seed = stored ? stored.seed : LF.jobSeed(job);
+    // Schwierigkeit je Kapitel (Spieler 07.12.2026 bei Level 1 Tag 5: „noch viel zu schwer … viel einfacher“):
+    // Stufen aus LichtGen.rate – Kapitel 1 nur „hier ist nur noch ein Feld frei“, später langsam mehr Denken.
+    const ch = Math.max(1, Math.min(5, save.chapter || 1));
+    const maxLevel = PUZZLE_LEVEL[ch];
+    puzzle = Gen.generate(n, seed, { maxLevel: maxLevel });
+    puzzle.seed = seed;
+    // Ältere Spielstände hatten ein anderes (schwereres) Rätsel zum selben Startwert: dann leer beginnen.
+    const usable = stored && stored.gv === GEN_VERSION && Array.isArray(stored.cells) && stored.cells.length === n * n;
+    cells = usable ? stored.cells.slice() : new Array(n * n).fill(EMPTY);
+    elapsed = usable ? stored.elapsed || 0 : 0;
+    hints = usable ? stored.hints || 0 : 0;
+    mistake = usable ? !!stored.mistake : false;
+    lives = usable && typeof stored.lives === 'number' ? Math.max(1, Math.min(LIVES, stored.lives)) : LIVES;
+    wrong = new Set(usable && Array.isArray(stored.wrong) ? stored.wrong : []);
+    wrong.forEach((i) => { cells[i] = MARK; });
+    lost = false;
+    hadBad = false;
+    undoStack = [];
+    won = false;
+    running = false;
+    buildBoard();
+    els.level.textContent = job.name;
+    els.size.textContent = "Tag " + save.day + " · " + n + " × " + n;
+    say("");
+    render(true);
+    storeBoard();
+  };
+
+  // Abnutzung des Bretts je Lebensstufe (Spieler 06.12.2026: „am Anfang ist das Brett noch abgefuckt und brüchig
+  // und wird dann immer besser“): 1 Straße, 2 Bruchbude stark bzw. etwas abgenutzt, ab 3 Wohnung heil.
+  const WEAR = { 1: 1, 2: 0.5, 3: 0, 4: 0, 5: 0 };
+  // Feste Zufallszahlen je Rätsel und Feld, damit die Risse beim Weiterspielen gleich bleiben.
+  function rand(seed) {
+    let t = (seed >>> 0) + 0x6d2b79f5;
+    return function () {
+      t = (t + 0x6d2b79f5) >>> 0;
+      let x = Math.imul(t ^ (t >>> 15), 1 | t);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // Abgeplatzte Ecke: ein Vieleck, das eine Ecke der Kachel schräg abschneidet.
+  const CHIPS = [
+    (a, b) => 'polygon(' + a + '% 0, 100% 0, 100% 100%, 0 100%, 0 ' + b + '%)',
+    (a, b) => 'polygon(0 0, ' + (100 - a) + '% 0, 100% ' + b + '%, 100% 100%, 0 100%)',
+    (a, b) => 'polygon(0 0, 100% 0, 100% ' + (100 - b) + '%, ' + (100 - a) + '% 100%, 0 100%)',
+    (a, b) => 'polygon(0 0, 100% 0, 100% 100%, ' + a + '% 100%, 0 ' + (100 - b) + '%)',
+  ];
+
+  function buildBoard() {
+    board.style.setProperty('--n', n);
+    board.classList.remove('won', 'lost');
+    board.textContent = '';
+    cellEls = [];
+    const reg = puzzle.regions;
+    const stufe = Number($('play').dataset.stufe) || 1;
+    const w = WEAR[stufe] || 0;
+    const rnd = rand((puzzle.seed || 1) * 7919 + n);
+    for (let i = 0; i < n * n; i++) {
+      const r = Math.floor(i / n);
+      const el = document.createElement('button');
+      el.className = 'cell';
+      el.dataset.i = i;
+      el.style.setProperty('--row', r);
+      const tile = document.createElement('span');
+      tile.className = 'tile';
+      const ts = tile.style;
+      ts.setProperty('--c', COLORS[reg[i] % COLORS.length]);
+      const q = [rnd(), rnd(), rnd(), rnd(), rnd(), rnd(), rnd()];
+      // Kacheln desselben Farbfelds wachsen zu einer Fläche zusammen (Spieler 06.12.2026 am Handy: man erkennt nicht,
+      // welche Farben wohin gehören). Verbundene Seiten ohne Fuge, ohne Rundung und ohne Licht-/Schattenkante.
+      const c = i % n;
+      const same = (rr, cc) => rr >= 0 && cc >= 0 && rr < n && cc < n && reg[rr * n + cc] === reg[i];
+      const jt = same(r - 1, c), jb = same(r + 1, c), jl = same(r, c - 1), jr = same(r, c + 1);
+      const G = '2.5px', J = '-0.5px';
+      ts.top = jt ? J : G; ts.bottom = jb ? J : G; ts.left = jl ? J : G; ts.right = jr ? J : G;
+      const R = '22%';
+      ts.borderRadius = (jt || jl ? '0' : R) + ' ' + (jt || jr ? '0' : R) + ' ' + (jb || jr ? '0' : R) + ' ' + (jb || jl ? '0' : R);
+      if (jt) tile.classList.add('jt');
+      if (jb) tile.classList.add('jb');
+      if (jr) tile.classList.add('jr');
+      const outer = [!jt && !jl, !jt && !jr, !jb && !jr, !jb && !jl]; // Ecken oben links, oben rechts, unten rechts, unten links
+      if (w) {
+        // Abnutzung: ganze Farbfelder leicht verblasst (gleich für alle Kacheln eines Felds, damit es eine Farbe bleibt),
+        // allein stehende Kacheln schief, abgeplatzte Außenecken, Sprünge.
+        ts.setProperty('--fade', (1 - (((reg[i] * 0.618 + (puzzle.seed || 1) * 0.37) % 1) * 0.08 * w)).toFixed(3));
+        if (!jt && !jb && !jl && !jr) ts.transform = 'translate(' + ((q[0] - 0.5) * 2.4 * w).toFixed(2) + 'px,' + ((q[1] - 0.5) * 2.4 * w).toFixed(2) + 'px) rotate(' + ((q[2] - 0.5) * 5 * w).toFixed(2) + 'deg)';
+        const k = Math.floor(q[5] * 4);
+        if (q[4] < 0.28 * w && outer[k]) ts.clipPath = CHIPS[k](Math.round(18 + q[6] * 22), Math.round(14 + q[0] * 24));
+        if (q[5] < 0.3 * w) {
+          const k = document.createElement('span');
+          k.className = 'crack k' + (1 + Math.floor(q[6] * 3));
+          k.style.transform = 'rotate(' + Math.floor(q[1] * 4) * 90 + 'deg)';
+          tile.appendChild(k);
+        }
+      }
+      el.appendChild(tile);
+      el.insertAdjacentHTML('beforeend', '<span class="x"></span><span class="light"></span>');
+      board.appendChild(el);
+      cellEls.push(el);
+    }
+    // Farbleiste über dem Brett: je Farbfeld eine kleine Lampe, die angeht, sobald dort ein Licht steht.
+    const track = $('regionTrack');
+    if (track) {
+      track.innerHTML = Array.from({ length: n }, (_, k) => '<i style="--c:' + COLORS[k % COLORS.length] + '"></i>').join('');
+    }
+  }
+
+  // ---------- Regeln ----------
+  function related(a, b) {
+    const ra = Math.floor(a / n), ca = a % n, rb = Math.floor(b / n), cb = b % n;
+    return ra === rb || ca === cb || puzzle.regions[a] === puzzle.regions[b] || (Math.abs(ra - rb) <= 1 && Math.abs(ca - cb) <= 1);
+  }
+
+  function analyse() {
+    const lights = [];
+    for (let i = 0; i < cells.length; i++) if (cells[i] === LIGHT) lights.push(i);
+    const excluded = new Array(cells.length).fill(false);
+    const bad = new Set();
+    for (const a of lights) {
+      for (let j = 0; j < cells.length; j++) {
+        if (j === a || !related(a, j)) continue;
+        excluded[j] = true;
+        if (cells[j] === LIGHT) bad.add(a);
+      }
+    }
+    return { lights: lights, excluded: excluded, bad: bad };
+  }
+
+  const starsNow = () => (lost ? 0 : hints ? 1 : Math.max(1, lives));
+  const isSol = (i) => puzzle.solution[Math.floor(i / n)] === i % n;
+
+  function render(quiet) {
+    const a = analyse();
+    for (let i = 0; i < cells.length; i++) {
+      const el = cellEls[i];
+      const v = cells[i];
+      el.classList.toggle('is-mark', v === MARK);
+      el.classList.toggle('is-light', v === LIGHT);
+      el.classList.toggle('is-auto', v === EMPTY && a.excluded[i]);
+      el.classList.toggle('is-bad', a.bad.has(i));
+      el.classList.toggle('is-wrong', wrong.has(i));
+      el.setAttribute('aria-label', 'Zeile ' + (Math.floor(i / n) + 1) + ', Spalte ' + (i % n + 1) + ': ' + (v === LIGHT ? 'Licht' : v === MARK ? 'Kreuz' : 'leer'));
+    }
+    const isBad = a.bad.size > 0;
+    if (isBad && !hadBad && !quiet) {
+      mistake = true;
+      LF.sound('bad');
+      LF.buzz(40);
+    }
+    if (isBad && quiet) mistake = true;
+    hadBad = isBad;
+
+    const track = $('regionTrack');
+    if (track) {
+      const lit = new Set(a.lights.map((i) => puzzle.regions[i]));
+      Array.prototype.forEach.call(track.children, (dot, k) => dot.classList.toggle('on', lit.has(k)));
+    }
+    board.classList.toggle('show-auto', dotsOn());
+    // Punkte gibt es nur nach dem Kauf der Brille (Spieler 07.12.2026: „Punkte an Option entfernen … bzw es kaufen können aber mit viel Geld“).
+    els.auto.hidden = !(save.owned && save.owned.punkte);
+    els.count.textContent = 'Lichter ' + a.lights.length + ' / ' + n;
+    els.timer.textContent = LF.fmtTime(elapsed);
+    const s = starsNow();
+    els.stars.innerHTML = '★'.repeat(s) + '<i>' + '★'.repeat(3 - s) + '</i>';
+    els.stars.setAttribute('aria-label', s + ' von 3 Sternen möglich');
+    const lv = $('lives');
+    if (lv) {
+      lv.innerHTML = '<b>' + '♥'.repeat(Math.max(0, lives)) + '</b><i>' + '♥'.repeat(LIVES - Math.max(0, lives)) + '</i>';
+      lv.setAttribute('aria-label', 'Noch ' + Math.max(0, lives) + ' von ' + LIVES + ' Leben');
+    }
+    els.undo.disabled = !undoStack.length || won;
+    els.hint.disabled = won;
+    els.reset.disabled = won || cells.every((v) => v === EMPTY);
+    (els.auto.querySelector('.lbl') || els.auto).textContent = save.autoMarks ? 'Punkte an' : 'Punkte aus';
+    els.auto.setAttribute('aria-pressed', String(!!save.autoMarks));
+    if (!won && a.lights.length === n && !isBad) win();
+  }
+
+  function say(text, ms) {
+    clearTimeout(msgTimer);
+    els.msg.classList.remove('coach');
+    els.msg.textContent = text;
+    if (text && ms) msgTimer = setTimeout(showCoach, ms);
+    if (!text) showCoach();
+  }
+
+  // ---------- Anleitung im Rätsel (Spieler 06.12.2026 am Handy: „auch keine Tipps was man alles tippen kann“) ----------
+  // Schritt für Schritt in einer Sprechblase unter dem Brett; jeder Schritt endet, sobald man es einmal getan hat.
+  // Stand in save.coach (0..3, 4 = fertig), gilt über alle Schichten. „Kenne ich“ überspringt alles.
+  const COACH_DONE = 4;
+  function coachText(step) {
+    const skip = ' <button class="coach-ok" data-coach="skip">Kenne ich</button>';
+    if (step === 0) return '<span class="ci ci-x"></span> <b>Tippe auf ein Feld.</b> Ein Kreuz heißt: Hier kommt sicher kein Licht hin.' + skip;
+    if (step === 1) return '<span class="ci ci-l"></span> <b>Tippe das Kreuz noch einmal:</b> Jetzt steht dort dein Licht. Ein drittes Tippen macht das Feld wieder leer.' + skip;
+    if (step === 2) return (dotsOn() ? '<span class="ci ci-d"></span> <b>Punkte:</b> Hier darf kein Licht mehr hin. ' : '') +
+      '<b>Wisch mit dem Finger</b> über mehrere Felder: viele Kreuze auf einmal.' + skip;
+    if (step === 3) return '<b>Unten:</b> „Zurück“ nimmt den letzten Zug zurück, „Tipp“ zeigt ein richtiges Feld (dann nur noch ★). Alles noch einmal: <b>?</b> oben.' +
+      ' <button class="coach-ok" data-coach="skip">Verstanden</button>';
+    return '';
+  }
+  function showCoach() {
+    clearTimeout(msgTimer);
+    const step = save.coach || 0;
+    const html = won || step >= COACH_DONE ? '' : coachText(step);
+    els.msg.classList.toggle('coach', !!html);
+    els.msg.innerHTML = html;
+  }
+  function coachDone(step) {
+    if ((save.coach || 0) !== step) return;
+    save.coach = step + 1;
+    LF.persist();
+    if (els.msg.classList.contains('coach') || !els.msg.textContent) showCoach();
+  }
+  els.msg.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-coach]')) return;
+    save.coach = COACH_DONE;
+    LF.persist();
+    LF.sound('tap');
+    showCoach();
+  });
+
+  // ---------- Züge ----------
+  function storeBoard() {
+    if (won) return;
+    save.board = { job: job.id, seed: puzzle.seed, gv: GEN_VERSION, cells: cells.slice(), elapsed: elapsed, hints: hints, mistake: mistake, lives: lives, wrong: Array.from(wrong) };
+    LF.persist();
+  }
+
+  function commit(step) {
+    if (!step.length) return;
+    undoStack.push(step);
+    running = true;
+    render();
+    storeBoard();
+  }
+
+  function cycle(i) {
+    if (wrong.has(i)) { say('Hier steht schon fest: kein Licht.', 2500); return; }
+    const prev = cells[i];
+    if ((prev + 1) % 3 === LIGHT && !isSol(i)) { wrongLight(i); return; }
+    cells[i] = (prev + 1) % 3;
+    LF.sound(cells[i] === LIGHT ? 'light' : cells[i] === MARK ? 'mark' : 'clear');
+    if (cells[i] === LIGHT) LF.buzz(10);
+    commit([[i, prev]]);
+    if (cells[i] === MARK) coachDone(0);
+    if (cells[i] === LIGHT) { coachDone(0); coachDone(1); }
+  }
+
+  // Falsches Licht: Feld wird rotes Kreuz (fest, nicht rückgängig zu machen), ein Leben weg.
+  function wrongLight(i) {
+    cells[i] = MARK;
+    wrong.add(i);
+    lives--;
+    running = true;
+    LF.sound('bad');
+    LF.buzz([30, 40, 30]);
+    flash(i);
+    coachDone(0); coachDone(1);
+    if (lives <= 0) { render(); lose(); return; }
+    say('Falsch, hier gehört kein Licht hin. Ein Leben weniger (noch ' + lives + ').', 3500);
+    render();
+    storeBoard();
+    const lv = $('lives');
+    if (lv) { lv.classList.remove('hit'); void lv.offsetWidth; lv.classList.add('hit'); }
+  }
+
+  // Kein Leben mehr: Schicht verloren wie „Schicht abbrechen“ (kein Lohn, der Tag ist vorbei).
+  function lose() {
+    won = true; // sperrt alle Eingaben
+    lost = true;
+    running = false;
+    board.classList.add('lost');
+    els.undo.disabled = els.hint.disabled = els.reset.disabled = true;
+    say('Keine Leben mehr.');
+    save.board = null;
+    save.phase = 'abend';
+    LF.persist();
+    const j = job;
+    setTimeout(() => {
+      if (job !== j || $('play').hidden) return;
+      $('winTitle').textContent = 'Schicht verloren';
+      $('winText').textContent = 'Drei falsche Lichter. Heute gibt es keinen Lohn, der Tag ist vorbei.';
+      $('winStars').innerHTML = [1, 2, 3].map((k) => '<span style="--k:' + k + '">★</span>').join('');
+      $('winAmount').textContent = '+0';
+      $('winGoal').textContent = 'Morgen ist ein neuer Tag. Zeit, etwas zu essen.';
+      els.win.showModal();
+    }, 1200);
+  }
+
+  function undo() {
+    const step = undoStack.pop();
+    if (!step) return;
+    for (const [i, prev] of step) if (!wrong.has(i)) cells[i] = prev;
+    LF.sound('clear');
+    render();
+    storeBoard();
+  }
+
+  function reset() {
+    const step = [];
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] !== EMPTY && !wrong.has(i)) {
+        step.push([i, cells[i]]);
+        cells[i] = EMPTY;
+      }
+    }
+    LF.sound('clear');
+    commit(step);
+    say('Brett geleert. „Zurück“ holt alles wieder.', 3000);
+  }
+
+  function flash(i) {
+    const el = cellEls[i];
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1500);
+  }
+
+  function hint() {
+    hints++;
+    LF.sound('tap');
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === LIGHT && !isSol(i)) {
+        flash(i);
+        say('Dieses Licht steht falsch.', 4000);
+        render();
+        storeBoard();
+        return;
+      }
+    }
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === MARK && isSol(i)) {
+        flash(i);
+        say('Dieses Kreuz ist falsch – hier kann ein Licht stehen.', 4000);
+        render();
+        storeBoard();
+        return;
+      }
+    }
+    // Sonst: das Licht des Farbfelds verraten, in dem am wenigsten Platz übrig ist.
+    const a = analyse();
+    const free = new Array(n).fill(0);
+    const done = new Array(n).fill(false);
+    for (let i = 0; i < cells.length; i++) {
+      const g = puzzle.regions[i];
+      if (cells[i] === LIGHT) done[g] = true;
+      else if (cells[i] === EMPTY && !a.excluded[i]) free[g]++;
+    }
+    let target = -1;
+    for (let g = 0; g < n; g++) {
+      if (!done[g] && (target === -1 || free[g] < free[target])) target = g;
+    }
+    if (target === -1) return;
+    const i = target * n + sol[target]; // Farbfeld g gehört zum Licht der Zeile g
+    const prev = cells[i];
+    cells[i] = LIGHT;
+    LF.sound('light');
+    say('Hier gehört ein Licht hin.', 4000);
+    commit([[i, prev]]);
+    flash(i);
+  }
+
+  // ---------- Sieg ----------
+  function win() {
+    won = true;
+    running = false;
+    const j = job;
+    const stars = starsNow();
+    const tired = save.kraft < 30;
+    const pay = LF.payFor(j, stars);
+    const full = LF.payFor(j, 3);
+    const before = save.coins;
+    const levelBefore = LF.jobLevel(j);
+    const kraftCost = LF.shiftKraft(j);
+    save.coins += pay;
+    LF.shiftDone(j, stars, pay);
+
+    board.classList.add("won");
+    els.undo.disabled = els.hint.disabled = els.reset.disabled = true;
+    say("");
+    LF.sound("win");
+    LF.buzz([20, 60, 20]);
+
+    $("winTitle").textContent = stars === 3 ? "Saubere Arbeit!" : "Schicht geschafft!";
+    let text = j.name + ", fertig in " + LF.fmtTime(elapsed) + ".";
+    if (stars === 1) text += (hints ? " Mit Tipp" : " Mit zwei Fehlern") + " gibt es nur 60 % vom Lohn (voll wären " + full + ").";
+    else if (stars === 2) text += " Mit einem Fehler gibt es 80 % vom Lohn (voll wären " + full + ").";
+    if (tired) text += " Du warst erschöpft, das hat ein Viertel gekostet.";
+    if (j.perkSatt) text += " Dazu gab es Brot: Satt +" + j.perkSatt + ".";
+    if (kraftCost) text += " Die Schicht hat Kraft gekostet: −" + kraftCost + ".";
+    $("winText").textContent = text;
+    $("winStars").innerHTML = [1, 2, 3].map((k) => "<span class=\"" + (k <= stars ? "on" : "") + "\" style=\"--k:" + k + "\">★</span>").join("");
+    $("winAmount").textContent = "+" + pay;
+    const lvl = LF.jobLevel(j);
+    $("winGoal").textContent = lvl > levelBefore
+      ? "Mehr Erfahrung: Diese Arbeit bringt ab jetzt 10 % mehr."
+      : "Der Tag ist vorbei. Zeit, etwas zu essen.";
+
+    LF.showCoins(before);
+    setTimeout(() => {
+      if (!won || job !== j || $("play").hidden) { LF.showCoins(); return; }
+      els.win.showModal();
+      [1, 2, 3].forEach((k) => { if (k <= stars) setTimeout(() => LF.sound("star"), 150 + k * 220); });
+      setTimeout(() => LF.flyCoins($("winCoins"), before, els.win), 1000);
+    }, 1000);
+  }
+
+  $("winPrimary").addEventListener("click", () => {
+    els.win.close();
+    LF.showCoins();
+    LF.showHome();
+  });
+  els.win.addEventListener("close", () => LF.showCoins());
+
+  // ---------- Eingabe: Tippen wechselt leer → Kreuz → Licht, Wischen setzt oder löscht Kreuze ----------
+  let drag = null;
+
+  function cellAtPoint(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const cell = el && el.closest ? el.closest('.cell') : null;
+    return cell && board.contains(cell) ? Number(cell.dataset.i) : -1;
+  }
+
+  function paint(i) {
+    if (cells[i] === drag.from && !wrong.has(i)) {
+      drag.step.push([i, cells[i]]);
+      cells[i] = drag.to;
+      LF.sound(drag.to === MARK ? 'mark' : 'clear');
+      render();
+    }
+  }
+
+  board.addEventListener('pointerdown', (e) => {
+    if (won || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const i = cellAtPoint(e.clientX, e.clientY);
+    if (i < 0) return;
+    e.preventDefault();
+    const erase = cells[i] === MARK;
+    drag = { id: e.pointerId, start: i, last: i, moved: false, step: [], from: erase ? MARK : EMPTY, to: erase ? EMPTY : MARK, canPaint: cells[i] !== LIGHT && !wrong.has(i) };
+    try { board.setPointerCapture(e.pointerId); } catch (err) { /* nicht kritisch */ }
+  });
+
+  board.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const i = cellAtPoint(e.clientX, e.clientY);
+    if (i < 0 || i === drag.last) return;
+    drag.last = i;
+    if (!drag.canPaint) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      paint(drag.start);
+    }
+    paint(i);
+  });
+
+  function endDrag(e, cancelled) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (d.moved) { commit(d.step); if (d.step.length > 1 && d.to === MARK) coachDone(2); }
+    else if (!cancelled && d.last === d.start) cycle(d.start);
+  }
+  board.addEventListener('pointerup', (e) => endDrag(e, false));
+  board.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+  board.addEventListener('keydown', (e) => {
+    if (won || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const cell = e.target.closest('.cell');
+    if (!cell) return;
+    e.preventDefault();
+    cycle(Number(cell.dataset.i));
+  });
+  board.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------- Knöpfe ----------
+  els.undo.addEventListener('click', undo);
+  els.hint.addEventListener('click', hint);
+  els.reset.addEventListener('click', reset);
+  els.auto.addEventListener('click', () => {
+    save.autoMarks = !save.autoMarks;
+    LF.persist();
+    LF.sound('tap');
+    render(true);
+  });
+
+  LF.pauseGame = function () {
+    running = false;
+    if (puzzle && !won) storeBoard();
+  };
+
+  // ---------- Uhr ----------
+  setInterval(() => {
+    if (!running || won || document.hidden || els.help.open || $('play').hidden) return;
+    elapsed++;
+    els.timer.textContent = LF.fmtTime(elapsed);
+    if (elapsed % 5 === 0) storeBoard();
+  }, 1000);
+})();

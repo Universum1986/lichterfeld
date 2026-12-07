@@ -1,0 +1,14 @@
+{
+  "name": "Lichterfeld",
+  "short_name": "Lichterfeld",
+  "description": "Logikrätsel: ein Licht je Zeile, Spalte und Farbfeld.",
+  "lang": "de",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#d9e7b8",
+  "theme_color": "#a9d2e6",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

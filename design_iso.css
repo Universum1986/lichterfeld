@@ -1,0 +1,272 @@
+/* Oberfläche im Look „Isometrisch“ (07.12.2026, Spieler: „Ja, Oberfläche“).
+   Richtung aus der Vorlage (nur Richtung, kein Nachbau): helle, warme Flächen, Creme und Holz,
+   klare dunkelbraune Kontur wie in den Bildern, dicke runde Knöpfe mit sichtbarer Unterkante, kein Glanz.
+   Wird als letzte Datei geladen und überschreibt nur das Aussehen. Die Nacht bleibt dunkel. */
+
+:root {
+  /* Kontur und Holz */
+  --ink: #4a2f1c;
+  --ink-soft: rgba(74, 47, 28, 0.22);
+  --wood: #a8743f;
+  /* Flächen */
+  --cream: #fbf1dc;
+  --cream-2: #f4e4c3;
+  --cream-3: #e9d3a8;
+  --lip: #c49a63;
+  /* Schrift */
+  --text: #3d2817;
+  --muted: #7b5d42;
+  --faint: #a58a6b;
+  /* Farben aus der Bildpalette */
+  --leaf: #7db24c;
+  --leaf-hi: #9cca63;
+  --leaf-deep: #4f7f2c;
+  --sky: #6fa6c9;
+  --sage: #79a957;
+  --terra: #c9673f;
+  --gold: #e3a63c;
+  --gold-text: #a8661c;
+  --bad: #c9473d;
+  /* alte Namen */
+  --surface: var(--cream);
+  --surface-2: var(--cream-2);
+  --surface-3: var(--cream-3);
+  --panel: var(--cream);
+  --panel-solid: var(--cream);
+  --panel-hi: var(--cream-2);
+  --border: var(--ink);
+  --line: var(--ink);
+  --border-warm: var(--ink);
+  --bg-low: #d9e7b8;
+  --edge: 2.5px solid var(--ink);
+  --lip-shadow: 0 4px 0 var(--ink);
+  --round: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+/* ---------- Hintergrund: Himmel über einer Wiese ---------- */
+html { background: var(--bg-low); }
+body {
+  color: var(--text);
+  background:
+    radial-gradient(60% 18% at 18% 6%, rgba(255, 255, 255, 0.55), transparent 70%),
+    radial-gradient(50% 14% at 85% 14%, rgba(255, 255, 255, 0.45), transparent 70%),
+    linear-gradient(180deg, #a9d2e6 0%, #c7e2e0 38%, #d6e6c0 70%, var(--bg-low) 100%) fixed;
+}
+body::before { opacity: 0; }
+body::after { opacity: 0.035; mix-blend-mode: multiply; }
+
+/* Flüssiges Scrollen am Handy (Spieler 07.12.2026: „Beim runter scrollen ist es noch nicht flüssig“):
+   - Der Himmel hing als „fixed“-Hintergrund am body: das Handy malt ihn bei jedem Scroll-Bild neu.
+     Jetzt liegt er auf einer eigenen festen Ebene (body::before), die nur verschoben wird.
+   - Die Papierkörnung (body::after) mischte sich mit mix-blend über den ganzen Bildschirm: weg (bei 3,5 % kaum sichtbar).
+   - Figur und Hund bekommen eine eigene Ebene, damit ihr Schatten nicht bei jeder Bewegung neu gerechnet wird.
+   - Die Szene zeichnet nur in sich selbst neu. */
+body { background: none; }
+body::before {
+  opacity: 1;
+  z-index: -1;
+  background:
+    radial-gradient(60% 18% at 18% 6%, rgba(255, 255, 255, 0.55), transparent 70%),
+    radial-gradient(50% 14% at 85% 14%, rgba(255, 255, 255, 0.45), transparent 70%),
+    linear-gradient(180deg, #a9d2e6 0%, #c7e2e0 38%, #d6e6c0 70%, var(--bg-low) 100%);
+  transform: translateZ(0);
+  will-change: transform;
+}
+body::after { display: none; }
+.scene { contain: paint; isolation: isolate; }
+.scene .fig, .scene .dog { will-change: transform; }
+.scene.off *, .scene.off *::before, .scene.off *::after { animation-play-state: paused !important; }
+
+/* ---------- Schrift: rund und kräftig ---------- */
+h1, h2, .goal-text b, #levelLabel, .play span, .job-main b, .primary { font-family: var(--round); font-weight: 800; letter-spacing: 0.005em; }
+h1 { font-size: 27px; color: var(--text); text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6); }
+dialog h2 { font-size: 24px; color: var(--text); }
+.eyebrow { color: var(--terra); font-weight: 800; letter-spacing: 0.14em; }
+.sub, .how, .card-fx, .card-price, .goal-text small, .job small, .field { color: var(--muted); }
+.how strong { color: var(--text); }
+
+/* ---------- Kopfzeile ---------- */
+.round, .coins {
+  background: var(--cream);
+  border: var(--edge);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--text);
+}
+.round { font-size: 21px; font-weight: 800; }
+.round:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); background: var(--cream-2); }
+.coins { font-size: 16px; }
+.coin { box-shadow: inset 0 0 0 1.5px #a8661c, inset 0 0 0 3px rgba(251, 231, 180, 0.55), 0 0 0 1.5px var(--ink); }
+.coin.sm { box-shadow: inset 0 0 0 1.2px #a8661c, 0 0 0 1px var(--ink); }
+
+/* ---------- Szene: Holzrahmen mit Cremekante ---------- */
+.scene {
+  border: 3.5px solid var(--ink);
+  border-radius: 20px;
+  background: var(--cream-2);
+  box-shadow: 0 5px 0 var(--ink), 0 14px 26px rgba(60, 44, 20, 0.18);
+}
+.scene::after { box-shadow: inset 0 0 0 3px rgba(251, 241, 220, 0.85); }
+.scene-toggle { background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.scene-toggle button { color: var(--muted); font-weight: 800; }
+.scene-toggle button.on { background: var(--leaf); color: #fff; text-shadow: 0 1px 0 var(--leaf-deep); box-shadow: inset 0 0 0 2px var(--ink); }
+
+/* ---------- Bedürfnisse ---------- */
+.need { background: var(--cream); border: var(--edge); box-shadow: 0 3px 0 var(--ink); }
+.need > span:first-child, .need b { color: var(--text); }
+#needSatt .ico { color: var(--leaf-deep); }
+#needKraft .ico { color: #3f7fa8; }
+.bar { background: var(--cream-3); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.need .bar, .goal-text .bar { height: 10px; border-radius: 5px; }
+.bar i { border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.need .bar i { background: var(--leaf); }
+#needKraft .bar i { background: var(--sky); }
+.need.warn { border-color: var(--bad); background: #fbe1d6; }
+.need.warn .bar i { background: var(--bad); }
+.need.warn b { color: var(--bad); }
+
+.mood { color: #5e4630; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+
+/* ---------- Kapitelziel ---------- */
+.goal, div.goal { background: var(--cream); border: var(--edge); box-shadow: 0 4px 0 var(--ink); }
+.goal-text b { color: var(--text); }
+.goal-text .bar i { background: linear-gradient(90deg, var(--gold), #f0c25e); }
+.goal.ready { background: #fff4d6; border-color: var(--ink); }
+.goal-icon { background: var(--cream-3); border: 2px solid var(--ink); }
+
+/* ---------- Überschriften der Reihen ---------- */
+.row-title { color: var(--ink); font-weight: 900; }
+.row-title::after { height: 2px; border-radius: 1px; background: var(--ink-soft); }
+
+/* ---------- Ladenkarten ---------- */
+.card { background: var(--cream); border: var(--edge); box-shadow: 0 4px 0 var(--ink); }
+.card:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.card-name { color: var(--text); font-weight: 800; }
+.card-thumb, .card-pic { background-color: var(--cream-3); border: 2px solid var(--ink); border-radius: 12px; }
+.card.can { background: #fff6dc; border-color: var(--ink); }
+.card.can .card-price { color: var(--gold-text); }
+.card.owned .card-price { color: var(--leaf-deep); }
+.card.later { border-style: dashed; }
+.card:disabled { opacity: 0.6; }
+
+/* ---------- Hauptknopf: dick, grün, mit Unterkante ---------- */
+.play {
+  background: linear-gradient(180deg, var(--leaf-hi) 0%, var(--leaf) 60%, #6da23f 100%);
+  color: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 6px 0 var(--ink), 0 14px 22px rgba(60, 44, 20, 0.25);
+}
+.play span { font-size: 22px; text-shadow: 0 2px 0 var(--leaf-deep), 0 0 1px var(--ink); }
+.play small { color: #f4ffe6; opacity: 1; text-shadow: 0 1px 0 var(--leaf-deep); }
+.play:active { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 1px 0 var(--ink), 0 6px 12px rgba(60, 44, 20, 0.2); }
+.play.sleep {
+  background: linear-gradient(180deg, #9cc4e0 0%, var(--sky) 60%, #5b93b8 100%);
+  color: #fff;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 6px 0 var(--ink), 0 14px 22px rgba(60, 44, 20, 0.25);
+}
+.play.sleep span { text-shadow: 0 2px 0 #3f6f90, 0 0 1px var(--ink); }
+.play.sleep small { text-shadow: 0 1px 0 #3f6f90; }
+.play-wrap::before { background: linear-gradient(180deg, rgba(217, 231, 184, 0), var(--bg-low) 52%); }
+.ghost { color: var(--muted); font-weight: 800; }
+
+/* ---------- Hinweis ---------- */
+.toast { background: var(--cream); color: var(--text); border: var(--edge); box-shadow: 0 4px 0 var(--ink), 0 10px 22px rgba(60, 44, 20, 0.25); }
+
+/* ---------- Dialoge: Cremetafel mit Holzrand ---------- */
+dialog {
+  background: var(--cream);
+  color: var(--text);
+  border: 4px solid var(--ink);
+  border-radius: 26px;
+  box-shadow: inset 0 0 0 4px var(--cream-3), 0 7px 0 var(--ink), 0 30px 60px rgba(40, 26, 10, 0.35);
+}
+dialog::backdrop { background: rgba(48, 34, 18, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.story-text { color: var(--text); }
+.story-pic { border: 3px solid var(--ink); }
+.rules li { background: var(--cream-2); border: 2px solid var(--ink-soft); }
+.rules strong, .gold { color: var(--gold-text); }
+.toggle { background: var(--cream-2); border: var(--edge); box-shadow: 0 3px 0 var(--ink); color: var(--text); }
+.toggle[aria-pressed="false"] { color: var(--muted); }
+.primary {
+  background: linear-gradient(180deg, var(--leaf-hi) 0%, var(--leaf) 60%, #6da23f 100%);
+  color: #fff;
+  border: 3px solid var(--ink);
+  text-shadow: 0 2px 0 var(--leaf-deep);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 5px 0 var(--ink);
+}
+.primary:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 1px 0 var(--ink); }
+.primary:disabled { background: var(--cream-3); color: var(--faint); text-shadow: none; border-color: var(--lip); box-shadow: none; }
+
+.choice, .job { background: var(--cream-2); border: var(--edge); box-shadow: var(--lip-shadow); color: var(--text); }
+.choice:active:not(:disabled), .job:active:not(:disabled) { box-shadow: 0 1px 0 var(--ink); }
+.job:not(:disabled) { border-color: var(--ink); }
+.job:disabled { background: transparent; box-shadow: none; border-style: dashed; border-color: var(--lip); }
+.job-pay b { color: var(--gold-text); }
+.look { background: var(--cream-2); border: 3px solid var(--ink-soft); }
+.look.on { border-color: var(--leaf-deep); background: #e7f1d2; }
+.field input { background: #fffaf0; color: var(--text); border: var(--edge); }
+.field input:focus { outline-color: var(--leaf); }
+.win-stars span.on { color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
+.win-coins { background: var(--cream-2); color: var(--gold-text); border: 2px solid var(--ink); }
+.dot .mini i, .stars i, .win-stars span { color: rgba(74, 47, 28, 0.2); }
+.swatch { border-color: var(--ink-soft); }
+.swatch.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--cream-3); }
+.buy-pic { background: var(--cream-2); border: var(--edge); }
+
+/* ---------- Rätsel: gleiche Knöpfe, Felder bleiben ---------- */
+#play .round, #play .coins, #play .stats { background: var(--cream); border: var(--edge); box-shadow: 0 3px 0 var(--ink); color: var(--text); }
+#play .stars i { color: rgba(74, 47, 28, 0.2); }
+#play .rule-chip { background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); color: var(--text); }
+#play .region-track { background: var(--cream); }
+#play .message.coach { background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); color: var(--text); }
+#play .message.coach::before { background: var(--cream); border-left: 2px solid var(--ink); border-top: 2px solid var(--ink); top: -7px; }
+#play .message .coach-ok { background: var(--cream-3); color: var(--text); border: 1.5px solid var(--ink); font-weight: 800; }
+/* Knöpfe unten: runde Tasten mit Kontur und Unterkante, Beschriftung darunter */
+#play .actions button { color: var(--text); font-weight: 800; }
+#play .actions button .ico { background: var(--cream); color: var(--text); border: var(--edge); box-shadow: 0 4px 0 var(--ink); }
+#play[data-stufe="1"] .actions button .ico { background: var(--cream); }
+#play .actions button:active:not(:disabled) .ico { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+#play #hintBtn .ico { color: var(--gold-text); }
+#play .actions button[aria-pressed="false"] { color: var(--muted); }
+#play .actions button[aria-pressed="false"] .ico { color: var(--muted); background: var(--cream-2); }
+
+/* Kauf-Fenster: großes Bild und „Das bringt dir“ (07.12.2026). */
+#buyDialog .buy-thumb { display: flex; justify-content: center; margin: 2px 0 10px; }
+#buyDialog .buy-thumb .card-thumb { width: 128px; height: 128px; border-radius: 18px; border-width: 2.5px; }
+#buyDialog .buy-thumb .card-thumb img { object-fit: contain; padding: 6px; box-sizing: border-box; }
+#buyDialog h2 { text-align: center; margin-bottom: 8px; }
+#buyDialog .gain-title { margin: 0 0 6px; font-weight: 800; font-size: 14px; color: var(--text); }
+#buyDialog .gain { text-align: left; list-style: none; margin: 0 0 12px; padding: 8px 10px; background: var(--cream-3); border: 2px solid var(--ink); border-radius: 14px; display: grid; gap: 6px; }
+#buyDialog .gain li { display: flex; gap: 8px; align-items: baseline; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--leaf-deep, #2f6b2a); }
+#buyDialog .gain li span { flex: none; width: 1.4em; text-align: center; }
+#buyDialog .gain li.minus { color: var(--muted); font-weight: 600; }
+#buyDialog #buyNote { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+/* Brille (Rätselhilfe) ohne gemaltes Bild: Punkteraster als Zeichen. */
+.card-thumb.help-thumb { display: grid; place-items: center; }
+.card-thumb.help-thumb svg { width: 70%; height: 70%; fill: var(--ink); }
+#buyDialog .buy-thumb .help-thumb svg { width: 60%; height: 60%; }
+/* Hauptknopf fest am unteren Bildrand (Spieler 07.12.2026: „Dieser blaue Balken soll unten Fest sitzen“, danach „Rutscht beim Scrollen“).
+   Safari blendet beim Scrollen der Seite seine Leisten ein und aus; dabei rutschten „sticky“ und „fixed“ mit.
+   Darum scrollt im Lager nicht mehr die Seite, sondern nur #home selbst (genau Bildschirmhöhe); der Knopf klebt unten in diesem Kasten.
+   Weil die Seite nicht scrollt, bleiben Safaris Leisten ruhig und der Kasten ändert seine Höhe nicht. */
+html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; overflow: hidden; }
+#home {
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0;
+}
+#home > * { flex-shrink: 0; } /* sonst drückt die feste Höhe Reihen mit eigenem Scrollen (Laden) zusammen */
+/* Knopfbereich klebt ganz unten und hat selbst einen vollen Hintergrund bis zum Rand (auf dem iPhone schienen in der
+   Lücke unter dem Knopf die Karten durch); oben blendet ein kurzer Verlauf den Inhalt aus. */
+#home .play-wrap {
+  z-index: 15;
+  bottom: 0;
+  margin-inline: -14px;
+  padding: 4px 14px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg-low);
+}
+#home .play-wrap::before { inset: -24px 0 auto 0; height: 24px; background: linear-gradient(180deg, rgba(217, 231, 184, 0), var(--bg-low)); }
+/* Lagerbild so breit wie die Knöpfe (Spieler 07.12.2026: „Das Bild breiter machen so breit wie die Buttons unten“).
+   Vorher war es auf 52 % der Bildschirmhöhe begrenzt und dadurch schmaler; die Seite scrollt ja jetzt. */
+.scene.bridge { max-width: none; }

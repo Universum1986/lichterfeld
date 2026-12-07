@@ -1,0 +1,719 @@
+:root {
+  --night: #120e30;
+  --panel: rgba(255, 255, 255, 0.08);
+  --panel-solid: #2a2260;
+  --panel-hi: #3a3180;
+  --line: rgba(255, 255, 255, 0.12);
+  --text: #f4f1ff;
+  --muted: #b3acd9;
+  --gold: #ffd766;
+  --gold-deep: #c9962a;
+  --bad: #ff5a5a;
+  --ink: rgba(20, 14, 52, 0.66);
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--night); }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--text);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+body {
+  background: radial-gradient(120% 70% at 50% 0%, #4a3396 0%, #2a1f66 38%, #171141 72%, var(--night) 100%) fixed;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Sternenhimmel */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.4px 1.4px at 8% 6%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 14%, #fffc 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 37% 4%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 55% 11%, #fffb 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 71% 5%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 16%, #fffc 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 94% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 14% 26%, #fff9 50%, transparent 51%),
+    radial-gradient(1px 1px at 64% 24%, #fff8 50%, transparent 51%);
+  opacity: 0.8;
+}
+
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.screen[hidden] { display: none; }
+
+h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 0.01em; }
+h2 { margin: 0; font-size: 22px; font-weight: 800; }
+
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.top-right { display: flex; align-items: center; gap: 8px; }
+
+.round {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s, background 0.15s;
+}
+.round:active { transform: scale(0.93); background: rgba(255, 255, 255, 0.16); }
+
+/* ---------- Münzen ---------- */
+.coin {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c4 0%, #ffd766 45%, #f0a92c 100%);
+  box-shadow: inset 0 0 0 2px #e0a02a, inset 0 0 0 3.5px rgba(255, 246, 196, 0.55), 0 1px 0 #9b6d14;
+  vertical-align: -4px;
+}
+.coin.sm { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1.5px #e0a02a; }
+.coin.fly { position: fixed; z-index: 50; pointer-events: none; margin: 0; }
+
+.coins {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px 0 9px;
+  border-radius: 20px;
+  background: rgba(10, 6, 36, 0.5);
+  border: 1px solid var(--line);
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bump { animation: bump 0.28s ease-out; }
+@keyframes bump {
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- Welt ---------- */
+.area-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+.bright { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-size: 13px; color: var(--muted); min-width: 130px; }
+
+.bar { display: block; width: 100%; height: 8px; border-radius: 4px; background: rgba(10, 6, 36, 0.55); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ffb347, var(--gold)); transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+.scene {
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 34px rgba(8, 4, 30, 0.55);
+  background: #2a2866;
+}
+.scene svg { display: block; width: 100%; height: auto; }
+
+/* Gemalte Szene: Lagerbild 1536×2752, gezeigt wird ein Ausschnitt 3:4 um Fluss, Lager und Figur. */
+.scene { position: relative; }
+.scene.bridge { aspect-ratio: 3 / 4; max-width: calc(52svh * 0.75); margin-inline: auto; width: 100%; }
+.scene .stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 1536 / 2752;
+  transform: translateY(-22.67%);
+}
+/* Look „Isometrisch“ (Kapitel 1 seit 07.12.2026): Lagerbild 1744×2336 ist selbst 3:4 und wird ganz gezeigt. */
+.scene .stage.iso { aspect-ratio: 1744 / 2336; transform: none; }
+.scene .stage.iso .fig, .scene .stage.iso .dog { filter: drop-shadow(0 4px 3px rgba(40, 30, 10, 0.35)); }
+.scene .stage img { position: absolute; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.scene .stage .bg { inset: 0; width: 100%; height: 100%; }
+.scene .fig, .scene .dog { width: auto; filter: drop-shadow(0 6px 6px rgba(8, 4, 30, 0.45)); }
+.scene .glow {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 196, 110, 0.55) 0%, rgba(255, 150, 70, 0.22) 40%, rgba(255, 140, 60, 0) 70%);
+  animation: flicker 2.6s ease-in-out infinite;
+}
+.scene .glow.fire { animation-duration: 1.3s; }
+.scene .glow.tent { animation-duration: 4.2s; background: radial-gradient(circle, rgba(255, 190, 100, 0.45) 0%, rgba(255, 150, 70, 0.16) 45%, rgba(255, 140, 60, 0) 70%); }
+.scene .glow.phone { animation: none; background: radial-gradient(circle, rgba(160, 215, 255, 0.5) 0%, rgba(160, 215, 255, 0) 70%); }
+/* Lampe: warmes, ruhiges Licht, atmet nur ganz leicht statt zu flackern. */
+.scene .glow.lamp { animation: lampBreathe 7s ease-in-out infinite; background: radial-gradient(circle, rgba(255, 214, 150, 0.5) 0%, rgba(255, 184, 110, 0.2) 42%, rgba(255, 170, 90, 0) 70%); }
+@keyframes lampBreathe {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 1; }
+}
+@keyframes flicker {
+  0%, 100% { opacity: 0.85; transform: translate(-50%, -50%) scale(1); }
+  30% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  55% { opacity: 0.75; transform: translate(-50%, -50%) scale(0.98); }
+  80% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.02); }
+}
+.scene .tint { position: absolute; inset: 0; pointer-events: none; transition: background 0.9s ease; }
+.scene .tint.eve { background: linear-gradient(180deg, rgba(10, 6, 40, 0.38) 0%, rgba(10, 6, 40, 0.12) 60%, rgba(10, 6, 40, 0.2) 100%); }
+.scene .tint.morn { background: linear-gradient(180deg, rgba(255, 170, 120, 0.22) 0%, rgba(255, 170, 120, 0) 45%); mix-blend-mode: soft-light; }
+.scene .fig.shine { animation: shine 1.6s ease-out; }
+@keyframes shine {
+  0% { filter: drop-shadow(0 6px 6px rgba(8, 4, 30, 0.45)) brightness(1); }
+  25% { filter: drop-shadow(0 0 22px rgba(255, 215, 102, 0.95)) brightness(1.35); }
+  100% { filter: drop-shadow(0 6px 6px rgba(8, 4, 30, 0.45)) brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene .glow, .scene .fig.shine { animation: none; }
+}
+.scene .dark { transition: opacity 0.9s ease; pointer-events: none; }
+.scene .lights { pointer-events: none; }
+.scene .item { cursor: pointer; }
+.scene .item.pop { animation: itemPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes itemPop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1); }
+}
+.marker { cursor: pointer; }
+.marker .ring { fill: rgba(20, 14, 52, 0.55); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.marker path { stroke: #fff; stroke-width: 2; stroke-linecap: round; fill: none; }
+.marker.can .ring { fill: var(--gold); stroke: #fff; stroke-dasharray: none; animation: pulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.marker.can path { stroke: #3a2a05; }
+@keyframes pulse {
+  50% { transform: scale(1.18); }
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  text-align: left;
+  transition: transform 0.1s;
+}
+.goal:not(:disabled):active { transform: scale(0.98); }
+.goal:disabled { cursor: default; padding-left: 14px; }
+.goal.ready { background: linear-gradient(180deg, rgba(255, 215, 102, 0.3), rgba(255, 179, 71, 0.16)); border-color: rgba(255, 215, 102, 0.7); }
+.goal-icon { width: 46px; height: 46px; flex: none; border-radius: 12px; background: #4d4a98; display: grid; place-items: center; overflow: hidden; }
+.goal-icon svg { width: 38px; height: 38px; }
+.goal-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.goal-text b { font-size: 16px; }
+.goal-text small { font-size: 13px; color: var(--muted); }
+.goal-text .bar { height: 6px; margin-top: 3px; }
+
+.shop { display: flex; gap: 10px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.shop::-webkit-scrollbar, .path::-webkit-scrollbar { display: none; }
+.card {
+  flex: none;
+  width: 96px;
+  padding: 8px 6px 9px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  scroll-snap-align: start;
+  transition: transform 0.1s;
+}
+.card:active { transform: scale(0.95); }
+.card-pic { width: 100%; height: 54px; border-radius: 10px; background: #4d4a98; display: grid; place-items: center; overflow: hidden; }
+.card-pic svg { max-width: 84%; max-height: 46px; }
+.card-name { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.card-price { font-size: 13px; font-weight: 800; color: var(--muted); }
+.card.can { border-color: rgba(255, 215, 102, 0.8); background: rgba(255, 215, 102, 0.14); }
+.card.can .card-price { color: var(--gold); }
+.card.owned .card-price { color: #8fe0a8; font-weight: 700; }
+
+.path-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+.path-head span:first-child { font-weight: 800; color: var(--text); white-space: nowrap; }
+.path-head span:last-child { text-align: right; }
+.path { display: flex; gap: 8px; overflow-x: auto; margin: -4px -14px 0; padding: 4px 14px; scrollbar-width: none; }
+.dot {
+  flex: none;
+  width: 46px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.dot b { font-size: 16px; }
+.dot .mini { font-size: 9px; letter-spacing: 0.5px; color: var(--gold); }
+.dot .mini i, .stars i, .win-stars span { font-style: normal; color: rgba(255, 255, 255, 0.22); }
+.dot.done { background: rgba(255, 215, 102, 0.14); }
+.dot.current { border: 2px solid var(--gold); background: rgba(255, 215, 102, 0.24); }
+.dot.locked { opacity: 0.4; cursor: default; }
+.dot.master { width: 58px; border-style: dashed; }
+.dot.master.current, .dot.master.done { border-style: solid; }
+
+.play-wrap { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); margin-top: auto; padding-top: 4px; }
+.play {
+  width: 100%;
+  min-height: 66px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #ffe58a 0%, var(--gold) 55%, #ffc23d 100%);
+  color: #33240a;
+  box-shadow: 0 5px 0 var(--gold-deep), 0 14px 26px rgba(8, 4, 30, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.play span { font-size: 20px; font-weight: 800; }
+.play small { font-size: 13px; font-weight: 700; opacity: 0.72; }
+.play:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--gold-deep), 0 6px 14px rgba(8, 4, 30, 0.5); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 12px);
+  width: max-content;
+  max-width: min(90vw, 440px);
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: #fff;
+  color: #2a1f66;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 20;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Rätsel ---------- */
+.levelinfo { display: flex; flex-direction: column; align-items: center; font-size: 19px; font-weight: 800; text-align: center; }
+.sub { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+.stats { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; color: var(--muted); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats > :last-child { text-align: right; }
+.stars { font-size: 20px; letter-spacing: 3px; color: var(--gold); text-shadow: 0 0 10px rgba(255, 215, 102, 0.5); }
+.stars i { text-shadow: none; }
+
+.board {
+  --n: 5;
+  width: min(100%, 100svh - 310px);
+  min-width: 250px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  grid-template-rows: repeat(var(--n), 1fr);
+  padding: 6px;
+  border-radius: 24px;
+  background: #130d33;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 36px rgba(8, 4, 30, 0.6), inset 0 2px 8px rgba(0, 0, 0, 0.6);
+  touch-action: none;
+}
+.board.master { border-color: rgba(255, 215, 102, 0.75); box-shadow: 0 0 0 3px rgba(255, 215, 102, 0.22), 0 16px 36px rgba(8, 4, 30, 0.6), inset 0 2px 8px rgba(0, 0, 0, 0.6); }
+
+.cell {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.cell:focus-visible { outline: 3px solid #fff; outline-offset: -3px; z-index: 1; }
+
+.tile { position: absolute; background: var(--c); pointer-events: none; transition: filter 0.2s; }
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.75) 0%, rgba(255, 250, 210, 0.3) 45%, transparent 72%);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.cell.is-light .tile::after { opacity: 1; }
+
+/* Licht */
+.cell .light {
+  position: absolute;
+  inset: 19%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ffffff 0%, #fff3b0 38%, #ffc83d 100%);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 16px 6px rgba(255, 240, 160, 0.85);
+  transform: scale(0);
+  transition: transform 0.12s ease-in;
+  pointer-events: none;
+}
+.cell.is-light .light {
+  transform: scale(1);
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.cell.is-bad .light {
+  background: radial-gradient(circle at 36% 30%, #ffffff 0%, #ffb9ad 38%, #ff5a5a 100%);
+  box-shadow: 0 0 0 3px #b3202a, 0 0 14px 5px rgba(255, 90, 90, 0.8);
+  animation: wobble 0.3s ease-in-out;
+}
+
+/* Kreuz */
+.cell .x { position: absolute; inset: 0; opacity: 0; transform: scale(0.6); transition: opacity 0.1s, transform 0.12s ease-out; pointer-events: none; }
+.cell .x::before, .cell .x::after {
+  content: "";
+  position: absolute;
+  left: 31%;
+  right: 31%;
+  top: calc(50% - 1.5px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.cell .x::before { transform: rotate(45deg); }
+.cell .x::after { transform: rotate(-45deg); }
+.cell.is-mark .x { opacity: 1; transform: scale(1); }
+
+/* Punkt: durch ein Licht ausgeschlossen */
+.cell::after {
+  content: "";
+  position: absolute;
+  left: 44%;
+  top: 44%;
+  width: 12%;
+  height: 12%;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.board.show-auto .cell.is-auto::after { opacity: 0.5; }
+
+/* Tipp-Markierung */
+.cell.flash::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 9px;
+  border: 3px solid #fff;
+  animation: flash 1.4s ease-out forwards;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.board.won .cell.is-light .light { animation: glow 0.7s ease-out both; animation-delay: calc(var(--row) * 70ms); }
+
+/* Brett und Hintergrund je Lebensstufe: siehe puzzle.css */
+
+@keyframes wobble {
+  0%, 100% { translate: 0; }
+  25% { translate: -3px; }
+  75% { translate: 3px; }
+}
+@keyframes flash {
+  0% { opacity: 0; transform: scale(1.25); }
+  20% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes glow {
+  0% { scale: 1; }
+  40% { scale: 1.3; box-shadow: 0 0 0 2px var(--ink), 0 0 30px 14px rgba(255, 244, 180, 0.95); }
+  100% { scale: 1; }
+}
+
+.message { min-height: 1.4em; margin: 0; text-align: center; color: var(--gold); font-size: 15px; font-weight: 600; }
+
+.actions { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.actions button {
+  min-height: 54px;
+  border-radius: 16px;
+  background: var(--panel-hi);
+  box-shadow: 0 4px 0 #211a55;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 0.08s, box-shadow 0.08s, opacity 0.15s;
+}
+.actions button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #211a55; }
+.actions button:disabled { opacity: 0.4; cursor: default; }
+.actions button[aria-pressed="false"] { color: var(--muted); }
+
+/* ---------- Dialoge ---------- */
+dialog {
+  width: min(92vw, 420px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 24px 22px 20px;
+  background: linear-gradient(180deg, #3b3184, var(--panel-solid));
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(4, 2, 20, 0.7);
+  overflow: visible;
+  text-align: center;
+}
+dialog[open] { animation: rise 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+dialog::backdrop { background: rgba(10, 6, 36, 0.72); }
+dialog h2 { margin: 0 0 10px; font-size: 24px; }
+dialog p { margin: 0 0 12px; line-height: 1.45; }
+#helpDialog { text-align: left; max-height: 92dvh; overflow-y: auto; }
+.rules { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.rules li { background: rgba(255, 255, 255, 0.09); border-radius: 12px; padding: 10px 12px; line-height: 1.35; }
+.rules strong, .gold { color: var(--gold); }
+.how { color: var(--muted); font-size: 14px; }
+.how strong { color: var(--text); }
+
+.primary, .ghost, .toggle { width: 100%; min-height: 52px; border-radius: 16px; font-size: 17px; font-weight: 800; }
+.primary {
+  background: linear-gradient(180deg, #ffe58a, var(--gold) 60%, #ffc23d);
+  color: #33240a;
+  box-shadow: 0 4px 0 var(--gold-deep);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-deep); }
+.primary:disabled { background: rgba(255, 255, 255, 0.14); color: var(--muted); box-shadow: none; cursor: default; }
+.ghost { background: transparent; color: var(--muted); margin-top: 6px; min-height: 46px; font-size: 15px; }
+.toggle { background: rgba(255, 255, 255, 0.09); margin-bottom: 10px; font-size: 15px; min-height: 46px; }
+.toggle[aria-pressed="false"] { color: var(--muted); }
+
+.win-stars { font-size: 46px; line-height: 1; letter-spacing: 6px; margin: -4px 0 8px; }
+.win-stars span { display: inline-block; }
+.win-stars span.on { color: var(--gold); text-shadow: 0 0 18px rgba(255, 215, 102, 0.7); animation: starIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--k) * 220ms); }
+@keyframes starIn {
+  0% { transform: scale(0) rotate(-40deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.win-coins { display: inline-flex; align-items: center; gap: 9px; padding: 8px 18px 8px 12px; margin-bottom: 10px; border-radius: 22px; background: rgba(10, 6, 36, 0.45); font-size: 26px; font-weight: 800; color: var(--gold); }
+.win-coins .coin { width: 26px; height: 26px; }
+.win-coins.none { color: var(--muted); }
+.win-goal { color: var(--muted); font-size: 15px; min-height: 1.4em; }
+
+.buy-pic { height: 150px; border-radius: 18px; background: linear-gradient(180deg, #4a4f96, #5d5aa6); display: grid; place-items: center; margin-bottom: 14px; overflow: hidden; }
+.buy-pic svg { max-width: 82%; max-height: 126px; }
+.swatches { display: flex; justify-content: center; gap: 14px; margin-bottom: 12px; }
+.swatch { width: 46px; height: 46px; border-radius: 50%; background: var(--s); border: 3px solid rgba(255, 255, 255, 0.25); transition: transform 0.12s; }
+.swatch.on { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25); }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- Bewegung in den Szenen (07.12.2026, ohne KI, zuerst im Lager) ---------- */
+/* Figur und Hund atmen ganz leicht. */
+.scene .stage.iso .fig { transform-origin: 50% 100%; animation: breathe 4.2s ease-in-out infinite; }
+.scene .stage.iso .dog { transform-origin: 50% 100%; animation: dogBreathe 2.8s ease-in-out infinite; }
+.scene .stage.iso .fig.shine { animation: shine 1.6s ease-out; }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.997, 1.012); } }
+@keyframes dogBreathe { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(1.006, 1.03); } }
+
+/* Wasser: kleine helle Glanzstriche ziehen mit der Strömung (nach links unten), nur im Umriss des Flusses. */
+.scene .water {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 9px 1.8px at 30% 40%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 100%) 0 0 / 64px 30px,
+    radial-gradient(ellipse 6px 1.4px at 70% 75%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 100%) 0 0 / 86px 44px;
+  animation: waterFlow 10s linear infinite, waterGlint 3.6s ease-in-out infinite;
+}
+@keyframes waterFlow { to { background-position: -128px 60px, -86px 88px; } }
+@keyframes waterGlint { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.7; } }
+
+/* Funken über dem Feuer: steigen auf und verglühen. */
+.scene .sparks { position: absolute; width: 0; height: 0; pointer-events: none; }
+.scene .sparks b {
+  position: absolute;
+  left: -1.5px;
+  top: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffd98a;
+  box-shadow: 0 0 4px 1px rgba(255, 160, 60, 0.9);
+  opacity: 0;
+  animation: spark 2.6s ease-out infinite;
+}
+.scene .sparks b:nth-child(1) { --dx: -9px; animation-delay: 0s; }
+.scene .sparks b:nth-child(2) { --dx: 6px; animation-delay: 0.55s; }
+.scene .sparks b:nth-child(3) { --dx: -3px; animation-delay: 1.1s; animation-duration: 3s; }
+.scene .sparks b:nth-child(4) { --dx: 10px; animation-delay: 1.6s; }
+.scene .sparks b:nth-child(5) { --dx: -12px; animation-delay: 2.1s; animation-duration: 2.2s; }
+@keyframes spark {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(var(--dx, 0), -44px) scale(0.4); opacity: 0; }
+}
+
+/* Tagsüber ein Schmetterling: fliegt alle 24 s einmal über die Wiese. */
+.scene .flight, .scene .flies { position: absolute; pointer-events: none; }
+.scene .butterfly { position: absolute; width: 22px; height: 18px; margin: -9px 0 0 -11px; opacity: 0; animation: flyPath 24s linear infinite 3s; }
+.scene .butterfly svg { display: block; width: 100%; height: 100%; overflow: visible; animation: flyBob 0.9s ease-in-out infinite alternate; }
+.scene .butterfly .w { transform-box: view-box; transform-origin: 20px 16px; animation: flap 0.22s ease-in-out infinite alternate; }
+.scene .butterfly path { fill: #ee9a60; stroke: #4a2f1c; stroke-width: 1.8; stroke-linejoin: round; }
+.scene .butterfly .b { fill: none; stroke-width: 2.6; stroke-linecap: round; }
+@keyframes flap { from { transform: scaleX(1); } to { transform: scaleX(0.3); } }
+@keyframes flyBob { from { transform: translateY(-2px) rotate(-6deg); } to { transform: translateY(2px) rotate(6deg); } }
+@keyframes flyPath {
+  0% { left: -6%; top: 62%; opacity: 0; }
+  2% { opacity: 1; }
+  8% { left: 16%; top: 34%; }
+  15% { left: 34%; top: 58%; }
+  21% { left: 52%; top: 22%; }
+  28% { left: 72%; top: 48%; }
+  34% { left: 92%; top: 18%; opacity: 1; }
+  37% { left: 106%; top: 8%; opacity: 0; }
+  100% { left: 106%; top: 8%; opacity: 0; }
+}
+
+/* Abends Glühwürmchen: schweben langsam und leuchten auf. */
+.scene .flies b {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff4b0;
+  box-shadow: 0 0 6px 2px rgba(255, 228, 120, 0.85);
+  opacity: 0;
+  animation: firefly 7s ease-in-out infinite;
+}
+.scene .flies b:nth-child(1) { left: 12%; top: 30%; }
+.scene .flies b:nth-child(2) { left: 34%; top: 70%; animation-delay: 1.2s; animation-duration: 8s; }
+.scene .flies b:nth-child(3) { left: 55%; top: 20%; animation-delay: 2.5s; }
+.scene .flies b:nth-child(4) { left: 70%; top: 62%; animation-delay: 3.6s; animation-duration: 9s; }
+.scene .flies b:nth-child(5) { left: 88%; top: 35%; animation-delay: 4.8s; }
+.scene .flies b:nth-child(6) { left: 24%; top: 88%; animation-delay: 5.7s; animation-duration: 7.5s; }
+@keyframes firefly {
+  0% { opacity: 0; transform: translate(0, 0); }
+  25% { opacity: 1; }
+  50% { transform: translate(12px, -10px); opacity: 0.6; }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-6px, -22px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene .water, .scene .sparks, .scene .flight, .scene .flies { display: none; }
+  .scene .stage.iso .fig, .scene .stage.iso .dog { animation: none; }
+}
+
+/* ---------- Figur geht im Lager umher (07.12.2026) ---------- */
+/* Gehen: kleine Schritte auf und ab, leicht wiegend (ersetzt solange das Atmen). */
+.scene .stage.iso .fig.walking { animation: walkBob 0.46s ease-in-out infinite; }
+@keyframes walkBob {
+  0%, 100% { transform: translateY(0) rotate(-1.6deg); }
+  25% { transform: translateY(-2.5%) rotate(0deg); }
+  50% { transform: translateY(0) rotate(1.6deg); }
+  75% { transform: translateY(-2.5%) rotate(0deg); }
+}
+/* Am Feuer: wiegt sich langsam, als wärme sie sich. */
+.scene .stage.iso .fig.warm { animation: warmSway 1.8s ease-in-out infinite; }
+@keyframes warmSway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+/* Am Fluss: Stein werfen (kurz nach vorn beugen und zurück). */
+.scene .stage.iso .fig.throw { animation: throwStone 0.5s ease-out; }
+@keyframes throwStone { 0% { transform: none; } 40% { transform: rotate(5deg) translateY(1%); } 100% { transform: none; } }
+/* Hund freut sich beim Streicheln. */
+.scene .stage.iso .dog.wag { animation: dogWag 0.35s ease-in-out 6; }
+@keyframes dogWag { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg) translateY(-2%); } }
+
+/* Feuer: beim Wärmen fliegen mehr Funken. */
+.scene .sparks.on b { animation-duration: 1.3s; }
+
+/* Kreise im Wasser, wo der Stein landet. */
+.scene .ripple { position: absolute; width: 0; height: 0; pointer-events: none; }
+.scene .ripple::before, .scene .ripple::after {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: -6px;
+  width: 28px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  opacity: 0;
+}
+.scene .ripple.on::before { animation: ripple 1.6s ease-out; }
+.scene .ripple.on::after { animation: ripple 1.6s ease-out 0.45s; }
+@keyframes ripple { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(2.2); opacity: 0; } }
+
+/* Dampf über dem Becher. */
+.scene .steam { position: absolute; width: 0; height: 0; pointer-events: none; }
+.scene .steam b {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  width: 6px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75);
+  filter: blur(1.5px);
+  opacity: 0;
+}
+.scene .steam.on b { animation: steam 1.5s ease-out 3; }
+.scene .steam.on b:nth-child(2) { animation-delay: 0.5s; }
+.scene .steam.on b:nth-child(3) { animation-delay: 1s; }
+@keyframes steam { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translate(4px, -22px) scale(1.4); opacity: 0; } }
+
+/* Herz über dem Hund. */
+.scene .heart {
+  position: absolute;
+  pointer-events: none;
+  font-size: 18px;
+  line-height: 1;
+  color: #e2574c;
+  -webkit-text-stroke: 1.5px #4a2f1c;
+  transform: translate(-50%, 0);
+  opacity: 0;
+}
+.scene .heart.on { animation: heartUp 2.2s ease-out; }
+@keyframes heartUp { 0% { opacity: 0; transform: translate(-50%, 6px) scale(0.5); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -26px) scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene .ripple, .scene .steam, .scene .heart { display: none; }
+}
+
+/* Hund trabt hinter der Figur her: schnelle kleine Sprünge. */
+.scene .stage.iso .dog.walking { animation: dogTrot 0.3s ease-in-out infinite; }
+/* Mit Schrittbildern: ein Wippen je Schritt (Stehen → A bzw. Stehen → B = 2 × 130 ms). */
+.scene .stage.iso .dog.walking.stepping { animation-duration: 0.26s; }
+@keyframes dogTrot { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4%) rotate(-1.5deg); } }

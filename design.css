@@ -1,0 +1,237 @@
+/* Gesamtdesign „Abendlicht“, Fassung 2 (06.12.2026).
+   Spieler: „Das spieldesifn gehört generell noch ansprechender gemacht“, dann „Es soll noch professioneller ausschauen
+   mit schöneren Farben. Derzeit schaut es zu billig aus“.
+   Grundsätze: wenige, abgestimmte Farben; ruhige, feste Flächen statt vieler Verläufe und Leuchteffekte;
+   Honig-Gold statt Zitronengelb; gedeckte, malerische Feldfarben (in game.js); klare Abstufung der Schrift.
+   Wird nach style.css und life.css geladen und überschreibt nur das Aussehen. */
+
+:root {
+  /* Grundfarben */
+  --night: #0c0e22;
+  --bg-top: #262a52;
+  --bg-mid: #171a38;
+  --surface: #1b1e3d;
+  --surface-2: #242850;
+  --surface-3: #2d3260;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-warm: rgba(233, 182, 92, 0.42);
+  --text: #f2ece3;
+  --muted: #a7a2bf;
+  --faint: #6f6b8c;
+  /* Akzent: Honig-Gold wie Lampenlicht */
+  --gold: #e9b65c;
+  --gold-hi: #f6d48f;
+  --gold-deep: #a8742c;
+  --gold-ink: #2a1b08;
+  --sage: #8cbf7a;
+  --sky: #7fb0de;
+  --bad: #e2675f;
+  /* alte Namen aus style.css und life.css auf die neuen Werte */
+  --panel: var(--surface);
+  --panel-solid: var(--surface);
+  --panel-hi: var(--surface-2);
+  --line: var(--border);
+  --ink: rgba(12, 10, 34, 0.62);
+  --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", serif;
+  --sans: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 16px rgba(3, 3, 14, 0.35);
+}
+
+html { background: var(--night); }
+body {
+  color: var(--text);
+  background:
+    radial-gradient(70% 40% at 12% 100%, rgba(233, 160, 80, 0.08), transparent 70%),
+    radial-gradient(130% 75% at 50% 0%, var(--bg-top) 0%, var(--bg-mid) 46%, var(--night) 100%) fixed;
+}
+body::before { opacity: 0.45; }
+/* sehr feine Papierkörnung */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- Schrift ---------- */
+h1, h2, .goal-text b, #levelLabel, .night, .play span, .job-main b { font-family: var(--serif); font-weight: 600; letter-spacing: 0; }
+h1 { font-size: 26px; }
+dialog h2 { font-size: 24px; line-height: 1.2; }
+.eyebrow { color: var(--gold); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; }
+.levelinfo { font-size: 19px; }
+.sub { color: var(--muted); font-weight: 600; }
+
+/* ---------- Münze: Honig-Gold mit Prägerand ---------- */
+.coin {
+  background: radial-gradient(circle at 38% 32%, #fbe7b4 0%, #eec46e 42%, #c98f35 100%);
+  box-shadow: inset 0 0 0 1.5px #b07a2c, inset 0 0 0 3px rgba(251, 231, 180, 0.45), 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+.coin.sm { box-shadow: inset 0 0 0 1.2px #b07a2c; }
+
+/* ---------- Kopfzeile ---------- */
+.round, .coins { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.round { color: var(--muted); font-size: 19px; }
+.coins { font-size: 16px; color: var(--text); }
+
+/* ---------- Szene: schlichter Bilderrahmen ---------- */
+.scene {
+  border: 1px solid rgba(233, 196, 140, 0.28);
+  border-radius: 18px;
+  box-shadow: 0 0 0 3px var(--night), 0 18px 40px rgba(2, 2, 12, 0.55);
+  background: var(--surface);
+}
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 40px rgba(6, 5, 24, 0.4);
+}
+.scene-toggle { background: rgba(12, 14, 34, 0.72); border-color: var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.scene-toggle button.on { background: var(--text); color: #1b1e3d; }
+
+/* ---------- Bedürfnisse ---------- */
+.need { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 14px; padding: 10px 12px; font-weight: 700; }
+.need > span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#needSatt .ico { color: var(--sage); }
+#needKraft .ico { color: var(--sky); }
+.bar { background: rgba(255, 255, 255, 0.07); }
+.need .bar, .goal-text .bar { height: 8px; border-radius: 4px; }
+.bar i { border-radius: 4px; background: var(--gold); }
+.need .bar i { background: var(--sage); }
+#needKraft .bar i { background: var(--sky); }
+.need b { color: var(--text); }
+.need.warn { border-color: rgba(226, 103, 95, 0.6); background: linear-gradient(0deg, rgba(226, 103, 95, 0.1), rgba(226, 103, 95, 0.1)), var(--surface); }
+.need.warn .bar i { background: var(--bad); }
+.need.warn b { color: #f09a92; }
+
+/* Stimmung als ruhige Tagebuchzeile */
+.mood { font-family: var(--serif); font-style: italic; font-size: 15px; color: #d6cfe2; text-align: center; margin: 0 10px; min-height: 2.6em; }
+
+/* ---------- Kapitelziel ---------- */
+.goal, div.goal { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 16px; padding: 12px 14px; }
+.goal-text b { font-size: 17px; }
+.goal-text small { color: var(--muted); }
+.goal-text .bar i { background: linear-gradient(90deg, var(--gold-deep), var(--gold)); }
+.goal.ready { border-color: var(--border-warm); background: linear-gradient(0deg, rgba(233, 182, 92, 0.1), rgba(233, 182, 92, 0.1)), var(--surface); }
+.goal-icon { background: var(--surface-2); }
+
+/* ---------- Überschriften der Reihen ---------- */
+.row-title { display: flex; align-items: center; gap: 10px; font-family: var(--sans); font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); margin-top: 8px; }
+.row-title::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* ---------- Ladenkarten ---------- */
+.card { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 16px; }
+.card-name { color: var(--text); }
+.card-fx, .card-price { color: var(--muted); }
+.card-thumb, .card-pic { background-color: var(--surface-2); border-radius: 11px; }
+.card.can { border-color: var(--border-warm); background: var(--surface); }
+.card.can .card-price { color: var(--gold); }
+.card.owned .card-price { color: var(--sage); }
+.card:disabled { opacity: 0.55; }
+
+/* ---------- Hauptknopf ---------- */
+.play {
+  background: linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 100%);
+  color: var(--gold-ink);
+  box-shadow: 0 4px 0 var(--gold-deep), 0 12px 24px rgba(2, 2, 12, 0.5);
+}
+.play:active { box-shadow: 0 1px 0 var(--gold-deep), 0 6px 14px rgba(2, 2, 12, 0.45); }
+.play span { font-size: 21px; }
+.play small { opacity: 0.65; }
+.play.sleep { background: linear-gradient(180deg, #c9cff5 0%, #9aa5e6 100%); color: #161a3d; box-shadow: 0 4px 0 #5d67b4, 0 12px 24px rgba(2, 2, 12, 0.5); }
+.play-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -24px -14px -14px;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent, var(--night) 48%);
+  pointer-events: none;
+}
+.ghost { color: var(--muted); }
+
+/* ---------- Dialoge ---------- */
+dialog {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 30px 80px rgba(1, 1, 10, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-radius: 24px;
+  color: var(--text);
+}
+dialog::backdrop { background: rgba(5, 5, 18, 0.7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.how { color: var(--muted); }
+.story-text { font-family: var(--serif); font-size: 17px; line-height: 1.6; color: #ebe4d8; }
+.story-pic { border-radius: 14px; }
+.rules li { background: var(--surface-2); }
+.rules strong, .gold { color: var(--gold); }
+.toggle { background: var(--surface-2); }
+.primary { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--gold-ink); box-shadow: 0 4px 0 var(--gold-deep); }
+.primary:active:not(:disabled) { box-shadow: 0 1px 0 var(--gold-deep); }
+.primary:disabled { background: var(--surface-2); color: var(--faint); }
+
+.choice, .job { background: var(--surface-2); border: 1px solid var(--border); box-shadow: 0 3px 0 #10122b; }
+.choice:active:not(:disabled), .job:active:not(:disabled) { box-shadow: 0 1px 0 #10122b; }
+.job:not(:disabled) { border-color: rgba(233, 182, 92, 0.3); }
+.job:disabled { background: transparent; box-shadow: none; border-style: dashed; opacity: 0.55; }
+.job-main b { font-size: 17px; }
+.job small { color: var(--muted); }
+.job-pay b { color: var(--gold); }
+.look { background: var(--surface-2); border-width: 2px; }
+.look.on { border-color: var(--gold); background: var(--surface-3); }
+.field { color: var(--muted); }
+.field input { background: var(--night); border-color: var(--border); }
+.field input:focus { outline-color: var(--gold); }
+.win-stars span.on { color: var(--gold); text-shadow: 0 0 14px rgba(233, 182, 92, 0.45); }
+.win-coins { background: var(--surface-2); color: var(--gold); }
+
+/* ---------- Nacht ---------- */
+.night {
+  background: radial-gradient(60% 40% at 50% 45%, #1a1d42, #05050f 78%);
+  font-style: italic;
+  color: #e6e0f2;
+}
+
+/* ---------- Rätsel-Bildschirm ---------- */
+#play .stats { padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--muted); }
+.stars { color: var(--gold); text-shadow: none; }
+#play .board { margin: auto auto 0; background: #12142e; border: 1px solid var(--border); }
+#play .message { min-height: 1.6em; color: var(--gold); }
+.actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 #10122b;
+}
+.actions button .ico { width: 20px; height: 20px; }
+.actions button:active:not(:disabled) { box-shadow: 0 1px 0 #10122b; }
+.actions button[aria-pressed="false"] { color: var(--muted); }
+#hintBtn .ico { color: var(--gold); }
+
+/* Felder: emaillierte Kacheln (Farbe aus game.js), oben etwas Licht, unten etwas Schatten */
+.tile { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.06)); }
+/* Licht: warmes Lampenlicht statt Zitronengelb */
+.cell .light {
+  background: radial-gradient(circle at 36% 30%, #fffaf0 0%, #fbe3a6 38%, #e9b65c 100%);
+  box-shadow: 0 0 0 2px rgba(20, 14, 40, 0.55), 0 0 14px 5px rgba(246, 212, 143, 0.75);
+}
+.cell.is-bad .light { background: radial-gradient(circle at 36% 30%, #fff 0%, #f6b3ab 38%, var(--bad) 100%); box-shadow: 0 0 0 2px #8f2a26, 0 0 12px 4px rgba(226, 103, 95, 0.7); }
+.tile::after { background: radial-gradient(circle, rgba(255, 246, 220, 0.6) 0%, rgba(255, 236, 190, 0.22) 45%, transparent 72%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .need.warn { animation: none; }
+}

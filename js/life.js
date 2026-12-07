@@ -1,0 +1,936 @@
+/* Das Leben der Figur: Anzeige, Essen, Kaufen, Arbeit, Nacht, Geschichte, Szene. Daten und Rechenregeln stehen in js/data.js. */
+(function () {
+  'use strict';
+  const LF = window.LF;
+  const D = window.LFData;
+  const save = LF.save;
+  const $ = (id) => document.getElementById(id);
+
+  LF.data = D;
+  LF.job = D.job;
+  LF.jobLevel = (job) => D.jobLevel(save, job);
+  LF.payFor = (job, stars) => D.payFor(save, job, stars);
+  LF.shiftKraft = (job) => D.shiftKraft(save, job);
+  LF.jobSeed = (job) => (D.JOBS.indexOf(job) + 1) * 100003 + (save.shifts[job.id] || 0) * 7919 + 17;
+
+  const TIRED_BELOW = D.TIRED_BELOW;
+  const hungerPerNight = () => D.hungerPerNight(save);
+  const chapterNo = () => save.chapter || 1;
+
+  // ---------- Geschichte ----------
+  const story = $('storyDialog');
+  story.addEventListener('cancel', (e) => e.preventDefault());
+
+  function tell(title, text, options, pic) {
+    const img = $('storyPic');
+    img.hidden = !pic;
+    if (pic) img.src = pic; else img.removeAttribute('src');
+    $('storyTitle').textContent = title;
+    $('storyText').textContent = text;
+    const box = $('storyOptions');
+    box.textContent = '';
+    options.forEach((o) => {
+      const b = document.createElement('button');
+      b.className = o.primary ? 'primary' : 'choice';
+      b.textContent = o.disabled ? o.label + ' (' + o.note + ')' : o.label;
+      b.disabled = !!o.disabled;
+      b.addEventListener('click', () => { LF.sound('tap'); o.pick(); });
+      box.appendChild(b);
+    });
+    if (!story.open) story.showModal();
+  }
+
+  // Mehrere Bilder einer Geschichte nacheinander (Finale).
+  function tellSteps(steps, i, done) {
+    const st = steps[i];
+    tell(st.title, st.text, [{ label: st.button, primary: true, pick: () => {
+      if (i + 1 < steps.length) tellSteps(steps, i + 1, done);
+      else { story.close(); if (done) done(); }
+    } }], i === 0 ? isoAussenSrc(AUSSEN[D.LAST_CHAPTER]) : null);
+  }
+
+  function runEvent(ev, done) {
+    tell(ev.title, D.eventText(save, ev.text), D.eventOptions(save, ev).map((o) => ({
+      label: o.label,
+      disabled: o.need && !o.need(save),
+      note: o.needText,
+      pick: () => {
+        o.run(save);
+        save.seen[ev.id] = true;
+        LF.clamp();
+        LF.persist();
+        render();
+        tell(ev.title, D.eventText(save, o.result), [{ label: 'Weiter', primary: true, pick: () => { story.close(); if (done) done(); } }]);
+      },
+    })));
+  }
+
+  const dueEvent = () => D.dueEvent(save);
+
+  // ---------- Szene: gemalte Ebenen (Bildwelt „Ein Licht mehr“, Bilder aus Higgsfield in img/) ----------
+  // Maße in Pixeln der gemalten Bilder (1536 × 2752); im Spiel als Prozent gesetzt.
+  const ART_W = 1536, ART_H = 2752;
+  const FIGURES = 9;
+  const DOGS = D.DOGS;
+  // Look „Isometrisch“ (07.12.2026): Kapitel 1 ist umgestellt. Bilder in img/iso/, Lagerbilder 1744 × 2336 (3:4, ganz sichtbar).
+  // Kapitel 2–5 nutzen bis zu ihrer Umstellung die alten Bilder; nie beide Looks im selben Bildschirm.
+  const ISO_W = 1744, ISO_H = 2336;
+  let AW = ART_W, AH = ART_H; // Maße des Bilds, an dem die Szene gerade gebaut wird
+  const pctX = (x) => (x / AW * 100).toFixed(2) + '%';
+  const pctY = (y) => (y / AH * 100).toFixed(2) + '%';
+  const isoFigSrc = (look, level) => 'img/iso/figur_' + (look + 1) + '_' + level + '.webp';
+  const isoDogSrc = (dog) => 'img/iso/hund_' + (dog + 1) + '.webp';
+  const isoDogStandSrc = (dog) => 'img/iso/hund_' + (dog + 1) + '_steht.webp';
+  // Kleidung in Stufen: 'alt' → 'sauber' (Kapitel 1) → 'fein' (Kapitel 3).
+  const figSrc = (look, level) => 'img/figur_' + (look + 1) + '_' + level + '.webp';
+  // Ab Kapitel 2 steht die Figur: sauber → fein → tasche → schirm (das höchste, das man besitzt).
+  const standSrc = (look, level) => 'img/figur_' + (look + 1) + '_stehend_' + level + '.webp';
+  // Echte Körpergröße der Figuren 1-9 in cm (aus ihren Prompts): stehend wird jede Figur danach skaliert, 170 cm = 1.
+  const FIG_CM = [180, 168, 175, 165, 185, 160, 172, 170, 170];
+  const standScale = () => (FIG_CM[save.look] || 170) / 170;
+  const standLevel = () => (save.owned.schirm ? 'schirm' : save.owned.tasche ? 'tasche' : save.owned.fein ? 'fein' : 'sauber');
+  const figLevel = () => (save.owned.fein ? 'fein' : save.owned.kleidung ? 'sauber' : 'alt');
+  const dogSrc = (dog) => 'img/hund_' + (dog + 1) + '.webp';
+  const lookIndex = () => Math.max(0, Math.min(FIGURES - 1, save.look | 0));
+  const dogIndex = () => Math.max(0, Math.min(DOGS.length - 1, save.dog | 0));
+  // Fehlt ein Bild, wird einmal still auf ein vorhandenes umgeschaltet.
+  const fallback = (src) => ' onerror="this.onerror=null;this.src=\'' + src + '\'"';
+
+  // Ein Licht, das per CSS flackert: Mitte und Durchmesser in Bildpixeln.
+  const glow = (x, y, d, kind) =>
+    '<i class="glow ' + kind + '" style="left:' + pctX(x) + ';top:' + pctY(y) + ';width:' + pctX(d) + '"></i>';
+
+  function figImg(right, bottom, h, standing) {
+    const look = lookIndex();
+    const lvl = standing ? standLevel() : figLevel();
+    const alt = standing ? figSrc(look, save.owned.fein ? 'fein' : 'sauber') : lvl === 'fein' ? figSrc(look, 'sauber') : figSrc(look, 'alt');
+    return '<img class="fig" src="' + (standing ? standSrc(look, lvl) : figSrc(look, lvl)) + '" alt="" draggable="false"' + fallback(alt) +
+      ' style="right:' + pctX(right) + ';bottom:' + pctY(bottom) + ';height:' + pctY(h) + '">';
+  }
+  function dogImg(left, bottom) {
+    return '<img class="dog" src="' + dogSrc(dogIndex()) + '" alt="" draggable="false" style="left:' + pctX(left) + ';bottom:' + pctY(bottom) + ';height:' + pctY(DOGS[dogIndex()].h) + '">';
+  }
+  // Kapitel 1 im Look „Isometrisch“: Figur steht (alt, nach dem Kleiderkauf sauber), Hund liegt; Höhen nach echten Maßen.
+  function isoFigImg(right, bottom, h) {
+    const look = lookIndex();
+    // Kapitel 3: nach dem Kauf „Feine Kleidung“ die feine Fassung; Kapitel 4: mit Ledertasche; Kapitel 5: dazu der Stockschirm.
+    const lvl = save.owned.fein && save.owned.tasche ? (save.owned.schirm ? 'schirm' : 'tasche') : save.owned.fein ? 'fein' : save.owned.kleidung ? 'sauber' : 'alt';
+    const ersatz = lvl === 'schirm' ? 'tasche' : lvl === 'tasche' ? 'fein' : lvl === 'alt' ? 'alt' : 'sauber';
+    return '<img class="fig" src="' + isoFigSrc(look, lvl) + '" alt="" draggable="false"' + fallback(isoFigSrc(look, ersatz)) +
+      ' style="right:' + pctX(right) + ';bottom:' + pctY(bottom) + ';height:' + pctY(Math.round(h * standScale())) + '">';
+  }
+  // k: Maßstab des Bilds gegenüber dem Lager (Zimmer sind näher gezeigt).
+  function isoDogImg(left, bottom, k) {
+    const d = dogIndex();
+    return '<img class="dog" src="' + isoDogSrc(d) + '" alt="" draggable="false"' + fallback(dogSrc(d)) +
+      ' style="left:' + pctX(left) + ';bottom:' + pctY(bottom) + ';height:' + pctY(Math.round(DOGS[d].isoH * (k || 1))) + '">';
+  }
+
+  // ---------- Bewegung ohne KI (07.12.2026): Ebenen über dem Bild, nur CSS ----------
+  // Wasser: Glitzern, nur innerhalb des Umrisses (Punkte in % des Bilds), fließt in Richtung dx/dy.
+  const waterFx = (poly) => '<i class="water" style="clip-path:polygon(' + poly.map((p) => p[0] + '% ' + p[1] + '%').join(',') + ')"></i>';
+  // Funken über einem Feuer: Mitte des Feuers in Bildpixeln.
+  const sparksFx = (x, y) => '<i class="sparks" style="left:' + pctX(x) + ';top:' + pctY(y) + '"><b></b><b></b><b></b><b></b><b></b></i>';
+  // Tagsüber ein Schmetterling, abends Glühwürmchen; Flugbahn im Bereich [links %, oben %, Breite %, Höhe %].
+  const BUTTERFLY = '<svg viewBox="0 0 40 32" aria-hidden="true"><g class="w"><path d="M20 16C15 4 4 2 3 9s7 9 17 7z"/><path d="M20 16C14 22 6 28 9 30s9-5 11-14z"/></g>' +
+    '<g class="w r"><path d="M20 16C25 4 36 2 37 9s-7 9-17 7z"/><path d="M20 16C26 22 34 28 31 30s-9-5-11-14z"/></g><path class="b" d="M20 9v15"/></svg>';
+  const lifeFx = (area, eve) => {
+    const box = 'left:' + area[0] + '%;top:' + area[1] + '%;width:' + area[2] + '%;height:' + area[3] + '%';
+    return eve
+      ? '<i class="flies" style="' + box + '"><b></b><b></b><b></b><b></b><b></b><b></b></i>'
+      : '<i class="flight" style="' + box + '"><i class="butterfly">' + BUTTERFLY + '</i></i>';
+  };
+
+  // Lager unter der Brücke (Kapitel 1). Werte in Pixeln der Iso-Lagerbilder 1744 × 2336, gemessen am 07.12.2026 an lager_3.
+  // water: Umriss des Flusses rechts in % (gemessen am Raster 10 %); life: Fläche über der Wiese für Schmetterling und Glühwürmchen.
+  LF.ISO_BRIDGE = { candle: [296, 1250, 240], fire: [1190, 1270, 300], tent: [636, 1820, 300], phone: [1000, 1450, 100],
+    sparks: [1190, 1235],
+    water: [[97, 6], [100, 4], [100, 100], [43, 100], [52, 95], [62, 89], [70, 83], [78, 76], [85, 68], [91, 61], [95, 55], [97, 45], [98, 33], [92, 28], [88, 22], [91, 14]],
+    life: [8, 52, 70, 38],
+    fig: { right: 730, bottom: 600, h: 600 }, dog: { left: 1040, bottom: 636 },
+    // Orte, zu denen die Figur geht (Fußpunkt in Bildpixeln, gemessen am Raster von lager_3), und was sie dort tut.
+    // ripple: Kreise im Wasser, wo der Stein landet; steam: Dampf über dem Becher.
+    spots: { feuer: [1020, 1560], kiste: [660, 1530], zelt: [727, 1940], fluss: [1360, 1595] },
+    // Wo sich der Hund an jedem Ort hinlegt (Fußpunkt-Mitte in Bildpixeln).
+    dogSpots: { feuer: [1190, 1610], kiste: [840, 1580], zelt: [900, 1830], fluss: [1230, 1660] },
+    ripple: [1560, 1680], steam: [508, 1300] };
+  function bridgeScene() {
+    const o = save.owned;
+    const eve = save.phase === 'abend';
+    const stage = o.zelt ? 3 : o.schlafsack ? 2 : 1;
+    const B = LF.ISO_BRIDGE;
+    AW = ISO_W; AH = ISO_H;
+    let s = '<div class="stage iso">' +
+      '<img class="bg" src="img/iso/lager_' + stage + '.jpg" alt="" draggable="false">';
+    s += waterFx(B.water);
+    s += glow(B.candle[0], B.candle[1], B.candle[2], 'candle');
+    if (stage >= 2) s += glow(B.fire[0], B.fire[1], B.fire[2], 'fire') + sparksFx(B.sparks[0], B.sparks[1]);
+    if (stage === 3) s += glow(B.tent[0], B.tent[1], B.tent[2], 'tent');
+    // Figur steht auf der Wiese vor dem Lager; der Hund liegt rechts neben ihr vor der Feuertonne.
+    s += isoFigImg(B.fig.right, B.fig.bottom, B.fig.h);
+    if (save.flags.hund) s += isoDogImg(B.dog.left, B.dog.bottom);
+    if (o.handy) s += glow(B.phone[0], B.phone[1], B.phone[2], 'phone');
+    // Ebenen für das, was die Figur tut: Kreise im Wasser, Dampf über dem Becher, Herz über dem Hund.
+    s += '<i class="ripple" style="left:' + pctX(B.ripple[0]) + ';top:' + pctY(B.ripple[1]) + '"></i>' +
+      '<i class="steam" style="left:' + pctX(B.steam[0]) + ';top:' + pctY(B.steam[1]) + '"><b></b><b></b><b></b></i>';
+    if (save.flags.hund) s += '<i class="heart" style="left:' + pctX(B.dog.left + 90) + ';top:' + pctY(ISO_H - B.dog.bottom - 260) + '">♥</i>';
+    s += lifeFx(B.life, eve);
+    s += '</div><div class="tint ' + (eve ? 'eve' : 'morn') + '"></div>';
+    AW = ART_W; AH = ART_H;
+    return s;
+  }
+
+  // ---------- Figur geht im Lager umher (07.12.2026, Spieler: „figur und hund sollen herumgehen und … mit den gegenständen interagieren“) ----------
+  // Die Figur geht zu einem Ort, tut dort etwas und kommt zurück. Bewegung über die CSS-Eigenschaft translate,
+  // damit das Atmen (transform) weiterläuft. Bei jedem Neuzeichnen der Szene beginnt alles von vorn.
+  let wanderRun = 0;
+  // Figur und Kleidung mit Schrittbildern ("<Nummer>_<Stufe>").
+  // Seit 07.12.2026 alle 9 Figuren in alt und sauber (Spieler „Ja, übertragen“); fehlt ein Bild, geht die Figur wie früher ohne Schritte.
+  const STEP_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [n + '_alt', n + '_sauber']);
+  function startWander(scene) {
+    const run = ++wanderRun;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const stage = scene.querySelector('.stage.iso');
+    const fig = stage && stage.querySelector('.fig');
+    if (!fig) return;
+    const B = LF.ISO_BRIDGE;
+    const alive = () => run === wanderRun && fig.isConnected;
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    let pos = [0, 0]; // Versatz in Bildpixeln gegenüber dem Platz zu Hause
+    // Fußpunkt zu Hause in Bildpixeln, aus der Lage im Bild gemessen.
+    const home = () => {
+      const k = ISO_W / stage.clientWidth;
+      return [(fig.offsetLeft + fig.offsetWidth / 2) * k, (fig.offsetTop + fig.offsetHeight) * k];
+    };
+    const flash = (sel, ms) => {
+      const el = stage.querySelector(sel);
+      if (!el) return;
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      setTimeout(() => el.classList.remove('on'), ms);
+    };
+    const px = (p) => { const k = stage.clientWidth / ISO_W; return (p[0] * k).toFixed(1) + 'px ' + (p[1] * k).toFixed(1) + 'px'; };
+    // Echte Schritte (Test 07.12.2026, Spieler „b als test“): gibt es Schrittbilder zur Figur und Kleidung
+    // (img/iso/figur_<n>_<stufe>_geht_a|b.webp, gleiche Größe und Fußpunkt wie das Standbild), wechselt das Bild beim Gehen
+    // Stand → Schritt A → Stand → Schritt B. Das Bild schaut nach links; nach rechts gehend wird es gespiegelt.
+    const standSrcNow = fig.getAttribute('src');
+    const stepKey = (standSrcNow.match(/figur_(\d+)_(\w+)\.webp$/) || []).slice(1).join('_');
+    const steps = STEP_FRAMES.indexOf(stepKey) >= 0 ? ['a', 'b'].map((k) => { const im = new Image(); im.src = standSrcNow.replace('.webp', '_geht_' + k + '.webp'); return im; }) : null;
+    async function walkTo(target) {
+      const h = home();
+      const to = target ? [target[0] - h[0], target[1] - h[1]] : [0, 0];
+      const dist = Math.hypot(to[0] - pos[0], to[1] - pos[1]);
+      if (dist < 5) return;
+      fig.classList.add('walking');
+      let stepTimer = 0;
+      if (steps && steps.every((im) => im.complete && im.naturalWidth)) {
+        fig.classList.add('stepping');
+        fig.style.scale = to[0] > pos[0] + 5 ? '-1 1' : '';
+        // Schrittbilder sind breiter als das Standbild (gleiche Höhe): die Figur hängt rechts an „right“,
+        // darum den Breitenunterschied halb als Rand ausgleichen, damit die Mitte der Füße bleibt.
+        const w0 = fig.offsetWidth, hgt = fig.offsetHeight;
+        const frames = [steps[0], null, steps[1], null].map((im) => ({
+          src: im ? im.src : standSrcNow,
+          mr: im ? ((w0 - hgt * im.naturalWidth / im.naturalHeight) / 2).toFixed(1) + 'px' : '',
+        }));
+        let n = 0;
+        const show = () => { fig.src = frames[n].src; fig.style.marginRight = frames[n].mr; };
+        show();
+        stepTimer = setInterval(() => { n = (n + 1) % 4; show(); }, 170);
+      }
+      const anim = fig.animate([{ translate: px(pos) }, { translate: px(to) }],
+        { duration: dist / 0.26, easing: 'linear', fill: 'forwards' });
+      await anim.finished.catch(() => {});
+      if (stepTimer) { clearInterval(stepTimer); fig.src = standSrcNow; fig.style.marginRight = ''; fig.classList.remove('stepping'); if (!target) fig.style.scale = ''; }
+      fig.classList.remove('walking');
+      pos = to;
+    }
+    // Der Hund folgt: steht auf (stehendes Bild), geht zu seinem Platz neben dem Ziel und legt sich dort hin.
+    // Das Bild schaut nach links; nach rechts gehend wird es gespiegelt. Fehlt das stehende Bild, bleibt er liegen.
+    const dog = stage.querySelector('.dog');
+    const dogLie = dog && { src: dog.getAttribute('src'), h: dog.style.height };
+    const dogStand = dog && new Image();
+    // Schrittbilder img/iso/hund_<n>_geht_a|b.webp (gleiche Höhe und Fußlinie wie das stehende Bild); fehlen sie, gleitet der Hund wie früher.
+    const dogSteps = dog ? ['a', 'b'].map((k) => { const im = new Image(); im.src = isoDogStandSrc(dogIndex()).replace('_steht.webp', '_geht_' + k + '.webp'); return im; }) : [];
+    let dogReady = false, dogPos = [0, 0], dogHome = null, dogBusy = Promise.resolve();
+    if (dog) {
+      const d = dogIndex();
+      dogStand.onload = () => { dogReady = true; };
+      dogStand.src = isoDogStandSrc(d);
+      dogLie.standH = ((DOGS[d].isoStandH || DOGS[d].isoH * 1.3) / ISO_H * 100).toFixed(2) + '%';
+    }
+    const setDog = (standing) => {
+      const w0 = dog.offsetWidth;
+      dog.src = standing ? dogStand.src : dogLie.src;
+      dog.style.height = standing ? dogLie.standH : dogLie.h;
+      // Mitte der Füße bleibt, wo sie war.
+      const w1 = standing ? dog.offsetHeight * dogStand.naturalWidth / dogStand.naturalHeight : w0;
+      dog.style.marginLeft = standing ? ((w0 - w1) / 2).toFixed(1) + 'px' : '';
+    };
+    function dogTo(target, delay) {
+      if (!dog || !dogReady) return Promise.resolve();
+      dogBusy = dogBusy.then(async () => {
+        await wait(delay);
+        if (!alive()) return;
+        if (!dogHome) { const k = ISO_W / stage.clientWidth; dogHome = [(dog.offsetLeft + dog.offsetWidth / 2) * k, (dog.offsetTop + dog.offsetHeight) * k]; }
+        const to = target ? [target[0] - dogHome[0], target[1] - dogHome[1]] : [0, 0];
+        const dist = Math.hypot(to[0] - dogPos[0], to[1] - dogPos[1]);
+        if (dist < 5) return;
+        setDog(true);
+        dog.style.scale = to[0] > dogPos[0] ? '-1 1' : '';
+        dog.classList.add('walking');
+        // Trab (seit 07.12.2026): gibt es Schrittbilder, wechselt das Bild Stehen → A → Stehen → B, etwas schneller als bei der Figur.
+        let dogTimer = 0;
+        const m0 = dog.style.marginLeft;
+        if (dogSteps.every((im) => im.complete && im.naturalWidth)) {
+          dog.classList.add('stepping');
+          const ws = dog.offsetWidth, hs = dog.offsetHeight, ml = parseFloat(m0) || 0;
+          const frames = [dogSteps[0], null, dogSteps[1], null].map((im) => ({
+            src: im ? im.src : dogStand.src,
+            ml: im ? (ml + (ws - hs * im.naturalWidth / im.naturalHeight) / 2).toFixed(1) + 'px' : m0,
+          }));
+          let n = 0;
+          const show = () => { dog.src = frames[n].src; dog.style.marginLeft = frames[n].ml; };
+          show();
+          dogTimer = setInterval(() => { n = (n + 1) % 4; show(); }, 130);
+        }
+        await dog.animate([{ translate: px(dogPos) }, { translate: px(to) }],
+          { duration: dist / 0.3, easing: 'linear', fill: 'forwards' }).finished.catch(() => {});
+        if (dogTimer) { clearInterval(dogTimer); dog.src = dogStand.src; dog.style.marginLeft = m0; dog.classList.remove('stepping'); }
+        dog.classList.remove('walking');
+        dogPos = to;
+        await wait(400);
+        if (!alive()) return;
+        setDog(false);
+        if (!target) dog.style.scale = '';
+      });
+      return dogBusy;
+    }
+    // Was die Figur an jedem Ort tut.
+    const acts = {
+      feuer: async () => { fig.classList.add('warm'); flash('.sparks', 3500); await wait(4200); fig.classList.remove('warm'); },
+      kiste: async () => { flash('.steam', 4500); await wait(4500); },
+      fluss: async () => { fig.classList.add('throw'); await wait(500); fig.classList.remove('throw'); await wait(700); flash('.ripple', 2600); await wait(3000); },
+      zelt: async () => {
+        await fig.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {});
+        await wait(5000);
+        if (alive()) await fig.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {});
+      },
+    };
+    const places = Object.keys(B.spots).filter((p) => p !== 'zelt' || stage.querySelector('.glow.tent'));
+    if (!stage.querySelector('.sparks')) places.splice(places.indexOf('feuer'), 1);
+    (async () => {
+      await wait(2500);
+      let last = '';
+      while (alive()) {
+        // Nur wenn die Szene zu sehen ist, sonst kurz warten.
+        if (document.hidden || !scene.offsetParent || !LF.sceneSeen()) { await wait(2000); continue; }
+        const choice = places.filter((p) => p !== last);
+        const p = choice[Math.floor(Math.random() * choice.length)];
+        last = p;
+        dogTo(B.dogSpots[p], 700);
+        await walkTo(B.spots[p]);
+        if (!alive()) return;
+        await acts[p]();
+        if (!alive()) return;
+        dogTo(null, 500);
+        await walkTo(null);
+        await dogBusy;
+        if (!alive()) return;
+        // Zu Hause: manchmal den Hund streicheln.
+        if (stage.querySelector('.heart') && Math.random() < 0.5) { await wait(800); flash('.heart', 2200); stage.querySelector('.dog').classList.add('wag'); await wait(2200); stage.querySelector('.dog') && stage.querySelector('.dog').classList.remove('wag'); }
+        await wait(3000 + Math.random() * 4000);
+      }
+    })();
+  }
+
+  // ---------- Zuhause ab Kapitel 2: eine Szene je Kapitel und Einrichtungsstufe ----------
+  // Stufe = Zahl der gekauften Einrichtungsdinge des Kapitels (0 = leer). Alle Werte in Pixeln des Bilds 1536 × 2752.
+  // glows: [x, y, Durchmesser, Art], Art 'candle' | 'fire' | 'tent' | 'lamp' | 'phone'.
+  //   'phone' erscheint nur mit Handy und liegt über Figur und Hund; alle anderen Lichter liegen hinter der Figur.
+  // fig: Abstand rechts, Abstand unten, Höhe der sitzenden Figur (Kapitel 1). stand: dasselbe für die stehende Figur (ab Kapitel 2),
+  //   vorläufig: gleiche Lage, 1,6-fache Höhe; am Bild abstimmen. dog: Abstand links, Abstand unten (Höhe je Hund steht in DOGS).
+  // Alle 21 Bilder sind echt (05.12.2026); Lichter und Plätze von Figur und Hund am Handy (375×812) geprüft.
+  // Quellen und Prompts: higgsfield/bilder/spiel/, higgsfield/prompts/ (Katalog in der Akte).
+  const HOME_SCENES = {
+    2: [ // Bruchbude: zimmer_1 leer … zimmer_6 mit Bett, Tisch, Stehlampe, Vorhängen, Lichterkette
+      { bg: 'img/zimmer_1.jpg', glows: [[609, 1462, 340, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/zimmer_2.jpg', glows: [[609, 1462, 340, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/zimmer_3.jpg', glows: [[609, 1462, 340, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 90, bottom: 400, h: 640 }, stand: { right: 90, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/zimmer_4.jpg', glows: [[609, 1462, 340, 'candle'], [170, 1290, 420, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 90, bottom: 400, h: 640 }, stand: { right: 90, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/zimmer_5.jpg', glows: [[609, 1462, 340, 'candle'], [170, 1290, 420, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 90, bottom: 400, h: 640 }, stand: { right: 90, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/zimmer_6.jpg', glows: [[609, 1462, 340, 'candle'], [170, 1290, 420, 'lamp'], [1150, 760, 320, 'lamp'], [1420, 960, 280, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 90, bottom: 400, h: 640 }, stand: { right: 90, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+    ],
+    3: [ // Wohnung: wohnung_1 leer … wohnung_5 mit Sofa, Bücherregal, Esstisch mit Lampe, Pflanzen und Bildern
+      { bg: 'img/wohnung_1.jpg', glows: [[615, 1440, 320, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/wohnung_2.jpg', glows: [[615, 1440, 320, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/wohnung_3.jpg', glows: [[615, 1440, 320, 'candle'], [282, 1840, 260, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/wohnung_4.jpg', glows: [[615, 1440, 320, 'candle'], [282, 1840, 260, 'lamp'], [784, 1146, 380, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 60, bottom: 380, h: 640 }, stand: { right: 60, bottom: 380, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/wohnung_5.jpg', glows: [[615, 1440, 320, 'candle'], [282, 1840, 260, 'lamp'], [784, 1146, 380, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 60, bottom: 380, h: 640 }, stand: { right: 60, bottom: 380, h: 1150 }, dog: { left: 380, bottom: 250 } },
+    ],
+    4: [ // Haus: haus_1 leer … haus_5 mit Kaminfeuer, Ohrensessel und Teppich, Bücherwand, Laternen im Garten
+      { bg: 'img/haus_1.jpg', glows: [[463, 1520, 320, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/haus_2.jpg', glows: [[463, 1520, 320, 'candle'], [1170, 1625, 460, 'fire'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/haus_3.jpg', glows: [[463, 1520, 320, 'candle'], [1170, 1625, 460, 'fire'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/haus_4.jpg', glows: [[463, 1520, 320, 'candle'], [1170, 1625, 460, 'fire'], [965, 1028, 220, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+      { bg: 'img/haus_5.jpg', glows: [[463, 1520, 320, 'candle'], [1170, 1625, 460, 'fire'], [965, 1028, 220, 'lamp'], [121, 1236, 130, 'candle'], [283, 1157, 130, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 150, bottom: 400, h: 640 }, stand: { right: 150, bottom: 400, h: 1150 }, dog: { left: 380, bottom: 250 } },
+    ],
+    5: [ // Villa: villa_1 leer … villa_5 mit Kronleuchter, Flügel, Lichtern auf der Terrasse, Fest mit Kerzen
+      { bg: 'img/villa_1.jpg', glows: [[432, 1797, 300, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 170, bottom: 380, h: 580 }, stand: { right: 170, bottom: 380, h: 1040 }, dog: { left: 420, bottom: 240 } },
+      { bg: 'img/villa_2.jpg', glows: [[432, 1797, 300, 'candle'], [1271, 717, 520, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 170, bottom: 380, h: 580 }, stand: { right: 170, bottom: 380, h: 1040 }, dog: { left: 420, bottom: 240 } },
+      { bg: 'img/villa_3.jpg', glows: [[432, 1797, 300, 'candle'], [1271, 717, 520, 'lamp'], [1060, 2050, 110, 'phone']], fig: { right: 170, bottom: 380, h: 580 }, stand: { right: 170, bottom: 380, h: 1040 }, dog: { left: 420, bottom: 240 } },
+      { bg: 'img/villa_4.jpg', glows: [[432, 1797, 300, 'candle'], [1271, 717, 520, 'lamp'], [770, 1720, 300, 'candle'], [300, 1860, 260, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 170, bottom: 380, h: 580 }, stand: { right: 170, bottom: 380, h: 1040 }, dog: { left: 420, bottom: 240 } },
+      { bg: 'img/villa_5.jpg', glows: [[432, 1797, 300, 'candle'], [1271, 717, 520, 'lamp'], [770, 1720, 300, 'candle'], [300, 1860, 260, 'candle'], [1200, 1000, 520, 'lamp'], [1276, 1600, 320, 'candle'], [1060, 2050, 110, 'phone']], fig: { right: 170, bottom: 380, h: 580 }, stand: { right: 170, bottom: 380, h: 1040 }, dog: { left: 420, bottom: 240 } },
+    ],
+  };
+  LF.HOME_SCENES = HOME_SCENES;
+
+  // ---------- Außenansicht ab Kapitel 2 ----------
+  // Häuser von außen: Ort je Zuhause (Kapitel 2 bis 5); Ziel von Kapitel c ist das Zuhause von Kapitel c + 1.
+  const AUSSEN = { 1: 'bruchbude', 2: 'wohnung', 3: 'haus', 4: 'villa', 5: 'lichthaus' };
+  const aussenSrc = (ort) => 'img/aussen_' + ort + '.jpg';
+  // Seit Kapitel 5 (07.12.2026) gibt es alle Außenbilder im Look „Isometrisch“; Geschichten und Finale zeigen diese.
+  const isoAussenSrc = (ort) => 'img/iso/aussen_' + ort + '.jpg';
+  // Je Zuhause: bg, top (erste sichtbare Bildzeile; sichtbar sind 2048 Zeilen), glows (Licht am Fenster) und car: Abstand links, Abstand unten, Höhe des Fahrzeugs.
+  // Werte in Pixeln des Bilds 1536 × 2752, am 06.12.2026 an den echten Außenbildern gemessen (Lichthaus und Fahrzeughöhe noch offen).
+  const OUTSIDE_SCENES = {
+    2: { bg: aussenSrc('bruchbude'), top: 480, glows: [[883, 922, 300, 'candle']], car: { left: 120, bottom: 242, h: 380 } },
+    3: { bg: aussenSrc('wohnung'), top: 480, glows: [[993, 1236, 240, 'candle']], car: { left: 120, bottom: 242, h: 380 } },
+    4: { bg: aussenSrc('haus'), top: 600, glows: [[824, 1859, 260, 'candle'], [746, 1697, 360, 'lamp']], car: { left: 120, bottom: 160, h: 380 } },
+    5: { bg: aussenSrc('villa'), top: 500, glows: [[1037, 1510, 280, 'candle'], [1088, 1318, 380, 'lamp']], car: { left: 120, bottom: 250, h: 380 } },
+  };
+  LF.OUTSIDE_SCENES = OUTSIDE_SCENES;
+  // Höhe je Fahrzeug im Verhältnis zum alten Auto (h oben), nach echten Maßen: Fahrrad etwa 1,05 m, altes Auto 1,5 m hoch; das schöne Auto ist flacher und länger (06.12.2026).
+  const VEH_SCALE = { fahrrad: 0.7, auto_alt: 1, auto_neu: 0.91 };
+
+  function outsideScene() {
+    const ch = Math.max(2, Math.min(5, chapterNo()));
+    if (ISO_OUTSIDE[ch]) return isoOutsideScene(ISO_OUTSIDE[ch]);
+    const sc = OUTSIDE_SCENES[ch];
+    const eve = save.phase === 'abend';
+    let s = '<div class="stage" style="transform:translateY(-' + ((sc.top || 624) / ART_H * 100).toFixed(2) + '%)">' +
+      '<img class="bg" src="' + sc.bg + '" alt="" draggable="false"' + fallback('img/zimmer_1.jpg') + '>';
+    sc.glows.forEach((g) => { s += glow(g[0], g[1], g[2], g[3]); });
+    const car = D.vehicle(save);
+    if (car) {
+      s += '<img class="car" src="img/fahrzeug_' + car.id + '.webp" alt="" draggable="false" onerror="this.remove()"' +
+        ' style="left:' + pctX(sc.car.left) + ';bottom:' + pctY(sc.car.bottom) + ';height:' + pctY(sc.car.h * (VEH_SCALE[car.id] || 1)) + '">';
+    }
+    s += '</div><div class="tint ' + (eve ? 'eve' : 'morn') + '"></div>';
+    return s;
+  }
+
+  // Umschalter Drinnen / Draußen (nur ab Kapitel 2).
+  function sceneToggle() {
+    const out = !!save.outside;
+    return '<div class="scene-toggle" role="group" aria-label="Ansicht">' +
+      '<button data-view="in" class="' + (out ? '' : 'on') + '" aria-pressed="' + !out + '">Drinnen</button>' +
+      '<button data-view="out" class="' + (out ? 'on' : '') + '" aria-pressed="' + out + '">Draußen</button></div>';
+  }
+  // Szene aus dem Bild gescrollt: alle Bewegungen anhalten, damit das Scrollen flüssig bleibt (CSS .scene.off).
+  let sceneSeen = true;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((es) => {
+      sceneSeen = es[es.length - 1].isIntersecting;
+      $('scene').classList.toggle('off', !sceneSeen);
+    }).observe($('scene'));
+  }
+  LF.sceneSeen = () => sceneSeen;
+  $('scene').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    const out = b.dataset.view === 'out';
+    if (!!save.outside === out) return;
+    save.outside = out;
+    LF.persist();
+    LF.sound('tap');
+    render();
+  });
+
+  // Kapitel im Look „Isometrisch“ (Kapitel 2 und 3 seit 07.12.2026): Bild 1744 × 2336 ganz, Werte in dessen Pixeln.
+  // glows wie oben; fig: Abstand rechts, Abstand unten, Höhe für 170 cm (wird mit standScale skaliert); dog: Abstand links, unten.
+  const ISO_HOME = {
+    // Bruchbude: Kerzenglas auf dem Fenstersims oben links; Figur und Hund auf dem Flickenteppich (gemessen an zimmer_1).
+    // Ab Stufe 4 leuchtet die Stehlampe unten links (Schirm bei 131/1541).
+    2: [1, 2, 3, 4, 5, 6].map((n) => ({ bg: 'img/iso/zimmer_' + n + '.jpg',
+      glows: [[252, 804, 220, 'candle']].concat(n >= 4 ? [[131, 1541, 280, 'lamp']] : [],
+           // Stufe 6: Lichterkette hoch an Rück- und Seitenwand (Lämpchen von 590/95 bis 1660/410).
+           n >= 6 ? [[760, 140, 240, 'lamp'], [1110, 250, 260, 'lamp'], [1480, 370, 260, 'lamp']] : [], [[890, 1480, 110, 'phone']]),
+      fig: { right: 840, bottom: 494, h: 760 }, dog: { left: 930, bottom: 470, k: 1.27 } })),
+    // Wohnung (07.12.2026): Kerzenglas auf dem Fenstersims (560/790); ab Stufe 3 Tischlampe auf dem Regal (854/300),
+    // ab Stufe 4 Bogenlampe über dem Esstisch (260/1530). Figur auf dem runden Teppich; Sofa unten rechts, Esstisch unten links.
+    3: [1, 2, 3, 4, 5].map((n) => ({ bg: 'img/iso/wohnung_' + n + '.jpg',
+      glows: [[560, 790, 220, 'candle']].concat(n >= 3 ? [[854, 300, 260, 'lamp']] : [], n >= 4 ? [[260, 1530, 280, 'lamp']] : [], [[890, 1480, 110, 'phone']]),
+      fig: { right: 840, bottom: 494, h: 760 }, dog: { left: 930, bottom: 470, k: 1.27 } })),
+    // Haus (07.12.2026): Kerzenglas auf dem Fenstersims (229/946); ab Stufe 2 Kaminfeuer (1440/880), ab Stufe 4 Leselampe (1003/523), ab Stufe 5 drei Laternen im Garten hinter dem Fenster.
+    // Sessel und Teppich (Stufe 3) stehen zur Mitte hin; Figur darum auf dem Teppich rechts neben dem Sessel, Hund davor.
+    4: [1, 2, 3, 4, 5].map((n) => ({ bg: 'img/iso/haus_' + n + '.jpg',
+      glows: [[229, 946, 220, 'candle']].concat(n >= 2 ? [[1440, 880, 300, 'fire']] : [], n >= 4 ? [[1003, 523, 260, 'lamp']] : [], n >= 5 ? [[147, 673, 110, 'candle'], [357, 545, 110, 'candle'], [503, 520, 110, 'candle']] : [], [[1450, 1530, 110, 'phone']]),
+      fig: { right: 280, bottom: 440, h: 760 }, dog: { left: 860, bottom: 300, k: 1.27 } })),
+    // Villa (07.12.2026): Kerzenglas auf dem linken Fenstersims (197/846); ab Stufe 2 Kronleuchter (1119/450);
+    // ab Stufe 4 zwei Laternen auf der Terrasse hinter der Glastür (1495/762, 1615/820).
+    // Die Halle ist größer gezeigt (Teppich 300 cm ≈ 1100 px): Figur 640 statt 760 hoch, rechts auf dem runden Teppich, Hund davor.
+    5: [1, 2, 3, 4, 5].map((n) => ({ bg: 'img/iso/villa_' + n + '.jpg',
+      glows: [[197, 846, 220, 'candle']].concat(n >= 2 ? [[1119, 450, 340, 'lamp']] : [],
+           n >= 4 ? [[1495, 762, 110, 'candle'], [1615, 820, 110, 'candle']] : [],
+           // Stufe 5: Lichterkette unter den Simsen an der Rückwand (Birnen von 20/1065 bis 1000/675) und drei Kerzengläser auf dem Flügel.
+           n >= 5 ? [[170, 1030, 220, 'lamp'], [480, 890, 220, 'lamp'], [800, 770, 220, 'lamp'], [725, 875, 120, 'candle'], [810, 895, 120, 'candle'], [897, 915, 120, 'candle']] : [], [[1250, 1443, 110, 'phone']]),
+      fig: { right: 484, bottom: 586, h: 640 }, dog: { left: 700, bottom: 420, k: 1.07 } })),
+  };
+  LF.ISO_HOME = ISO_HOME;
+  const ISO_OUTSIDE = {
+    2: { bg: 'img/iso/aussen_bruchbude.jpg', glows: [[775, 577, 200, 'candle']], car: { left: 170, bottom: 220, h: 360 } },
+    3: { bg: 'img/iso/aussen_wohnung.jpg', glows: [[1216, 1134, 200, 'candle']], car: { left: 170, bottom: 220, h: 360 } },
+    // Haus (07.12.2026): Kerzenglas im rechten Erdgeschossfenster; Fahrzeug auf der Kiesauffahrt unten links.
+    4: { bg: 'img/iso/aussen_haus.jpg', glows: [[1089, 1256, 200, 'candle']], car: { left: 120, bottom: 300, h: 360, k: { auto_alt: 1.25 } } },
+    // Villa (07.12.2026): Kerzenglas im rechten Erdgeschossfenster (902/1242); Fahrzeug auf der Kiesauffahrt unten links.
+    5: { bg: 'img/iso/aussen_villa.jpg', glows: [[902, 1242, 200, 'candle']], car: { left: 100, bottom: 420, h: 360, k: { auto_alt: 1.25, auto_neu: 1.4 } } },
+  };
+  LF.ISO_OUTSIDE = ISO_OUTSIDE;
+
+  function isoHomeScene(sc) {
+    const eve = save.phase === 'abend';
+    AW = ISO_W; AH = ISO_H;
+    let s = '<div class="stage iso"><img class="bg" src="' + sc.bg + '" alt="" draggable="false">';
+    const front = [];
+    sc.glows.forEach((g) => {
+      if (g[3] === 'phone') { if (save.owned.handy) front.push(g); return; }
+      s += glow(g[0], g[1], g[2], g[3]);
+    });
+    s += isoFigImg(sc.fig.right, sc.fig.bottom, sc.fig.h);
+    if (save.flags.hund) s += isoDogImg(sc.dog.left, sc.dog.bottom, sc.dog.k);
+    front.forEach((g) => { s += glow(g[0], g[1], g[2], g[3]); });
+    s += '</div><div class="tint ' + (eve ? 'eve' : 'morn') + '"></div>';
+    AW = ART_W; AH = ART_H;
+    return s;
+  }
+  function isoOutsideScene(sc) {
+    const eve = save.phase === 'abend';
+    AW = ISO_W; AH = ISO_H;
+    let s = '<div class="stage iso"><img class="bg" src="' + sc.bg + '" alt="" draggable="false">';
+    sc.glows.forEach((g) => { s += glow(g[0], g[1], g[2], g[3]); });
+    const car = D.vehicle(save);
+    if (car) {
+      s += '<img class="car" src="img/iso/fahrzeug_' + car.id + '.webp" alt="" draggable="false" onerror="this.remove()"' +
+        ' style="left:' + pctX(sc.car.left) + ';bottom:' + pctY(sc.car.bottom) + ';height:' + pctY(sc.car.h * ((sc.car.k || {})[car.id] || 1)) + '">';
+    }
+    s += '</div><div class="tint ' + (eve ? 'eve' : 'morn') + '"></div>';
+    AW = ART_W; AH = ART_H;
+    return s;
+  }
+
+  function homeScene() {
+    const ch = Math.max(2, Math.min(5, chapterNo()));
+    if (ISO_HOME[ch]) return isoHomeScene(ISO_HOME[ch][Math.min(ISO_HOME[ch].length - 1, D.homeStage(save))]);
+    const list = HOME_SCENES[ch];
+    const sc = list[Math.min(list.length - 1, D.homeStage(save))];
+    const eve = save.phase === 'abend';
+    let s = '<div class="stage">' +
+      '<img class="bg" src="' + sc.bg + '" alt="" draggable="false"' + fallback('img/zimmer_1.jpg') + '>';
+    const front = [];
+    sc.glows.forEach((g) => {
+      if (g[3] === 'phone') { if (save.owned.handy) front.push(g); return; }
+      s += glow(g[0], g[1], g[2], g[3]);
+    });
+    s += figImg(sc.stand.right, sc.stand.bottom, Math.round(sc.stand.h * standScale()), true);
+    if (save.flags.hund) s += dogImg(sc.dog.left, sc.dog.bottom);
+    front.forEach((g) => { s += glow(g[0], g[1], g[2], g[3]); });
+    s += '</div><div class="tint ' + (eve ? 'eve' : 'morn') + '"></div>';
+    return s;
+  }
+
+  // Kurzes Aufleuchten der Figur, wenn sie neue Kleidung bekommt.
+  function shineFigure() {
+    const f = document.querySelector('#scene .fig');
+    if (!f) return;
+    f.classList.remove('shine');
+    void f.offsetWidth;
+    f.classList.add('shine');
+  }
+
+  // ---------- Startbildschirm ----------
+  function setNeed(id, value, warn) {
+    const el = $(id);
+    el.classList.toggle('warn', warn);
+    el.querySelector('i').style.width = value + '%';
+    el.querySelector('b').textContent = value;
+  }
+
+  function renderGoal() {
+    const goal = $('goal');
+    const ch = chapterNo();
+    if (ch === 1) {
+      const pct = Math.min(100, Math.round((save.coins / 250) * 100));
+      goal.innerHTML = '<span class="goal-text"><b>Kapitel 1: Raus von der Straße</b><small>Kaution fürs Zimmer: ' + Math.min(save.coins, 250) + ' von 250 Münzen</small><span class="bar"><i style="width:' + pct + '%"></i></span></span>';
+      return;
+    }
+    const C = D.chapter(save);
+    if (save.flags.finale) {
+      goal.innerHTML = '<span class="goal-text"><b>Lichterfeld ist hell</b><small>Du hast das Licht weitergegeben. Unter der Brücke brennt eine Kerze, und am Markt steht eine Tür offen. Arbeite, wohne, lebe, so lange du magst.</small></span>';
+      return;
+    }
+    const g = C.goal;
+    const pct = Math.min(100, Math.round((save.coins / g.price) * 100));
+    goal.innerHTML = '<span class="goal-text"><b>Kapitel ' + ch + ': ' + C.title + '</b><small>' + g.name + ': ' + Math.min(save.coins, g.price) + ' von ' + g.price + ' Münzen · Eingerichtet: ' + D.homeStage(save) + ' von ' + C.furnish.length + '</small><span class="bar"><i style="width:' + pct + '%"></i></span></span>';
+  }
+
+  // ---------- Bilder auf den Ladenkarten ----------
+  // Eigene Dingbilder: img/ding_<id>.webp (Essen: ding_broetchen, ding_suppe, ding_essen).
+  const DING = ['schuhe', 'schlafsack', 'kleidung', 'handy', 'zelt', 'fein', 'tasche', 'schirm', 'broetchen', 'suppe', 'essen'];
+  // Kapitel 1 zeigt die Ladenbilder im Look „Isometrisch“ (img/iso/), die übrigen Kapitel bis zu ihrer Umstellung die alten.
+  const isoChapter = () => chapterNo() <= 5;
+  const dingSrc = (id) => (isoChapter() ? 'img/iso/ding_' : 'img/ding_') + id + '.webp';
+  // Einrichtungskarten im Look „Isometrisch“: Ausschnitt aus dem Iso-Zimmerbild, gemessen am 07.12.2026 am Unterschied zur Stufe davor.
+  const ISO_CROP = {
+    k2_bett: [64, 41, 178], k2_tisch: [5, 51, 325], k2_lampe: [0, 79, 339], k2_vorhang: [0, 12, 239], k2_kette: [55, 0, 300],
+    // Kapitel 3 gemessen mit dem Unterschied Stufe n → n+1; Pflanzen von Hand auf große Pflanze und Bilder gestellt.
+    k3_sofa: [98, 94, 348], k3_regal: [48, 20, 214], k3_esstisch: [0, 90, 208], k3_pflanzen: [93, 8, 171],
+    // Kapitel 4 gemessen wie Kapitel 3; Kamin auf 300 % zurückgenommen (Feuer mit Steinen), Laternen von Hand aufs Fenster.
+    k4_kamin: [98, 34, 300], k4_sessel: [82, 50, 178], k4_buecher: [49, 3, 163], k4_laternen: [0, 19, 250],
+    // Kapitel 5 gemessen wie Kapitel 4; Leuchter von Hand mittig gesetzt (Messung schnitt ihn unten an).
+    k5_leuchter: [72, 8, 280], k5_fluegel: [44, 41, 313], k5_terrasse: [100, 32, 450], k5_fest: [44, 33, 250],
+  };
+  LF.ISO_CROP = ISO_CROP;
+  // Einrichtung: Ausschnitt aus dem Raumbild der Stufe, in der das Ding dazukam. [x %, y %, Zoom %] für background-position / -size.
+  // Vorläufig überall Bildmitte; am Bild abstimmen.
+  // Kartenbild je Einrichtung: [Position x %, Position y %, Bildbreite in % der Karte]; gemessen am 06.12.2026 mit tools/crop_messen.js (Bett von Hand).
+  const CROP = {
+    k2_bett: [100, 70, 181], k2_tisch: [26, 82, 163], k2_lampe: [0, 72, 110], k2_vorhang: [0, 35, 110], k2_kette: [100, 7, 150],
+    k3_sofa: [100, 64, 191], k3_regal: [1, 75, 191], k3_esstisch: [19, 78, 110], k3_pflanzen: [100, 36, 319],
+    k4_kamin: [100, 62, 184], k4_sessel: [63, 66, 188], k4_buecher: [100, 25, 166], k4_laternen: [0, 44, 245],
+    k5_leuchter: [100, 0, 172], k5_fluegel: [100, 68, 239], k5_terrasse: [9, 74, 137], k5_fest: [100, 46, 188],
+  };
+  LF.CROP = CROP;
+  const thumbImg = (src) => '<span class="card-thumb"><img src="' + src + '" alt="" draggable="false" onerror="this.closest(\'.card-thumb\').remove()"></span>';
+  function cardThumb(g) {
+    // Brille (Rätselhilfe): noch kein gemaltes Bild, darum die Punkte selbst als Zeichen.
+    if (g.kind === 'help') return '<span class="card-thumb help-thumb"><svg viewBox="0 0 24 24" aria-hidden="true">' + [6, 12, 18].map((y) => [6, 12, 18].map((x) => '<circle cx="' + x + '" cy="' + y + '" r="' + (x === 12 && y === 12 ? 2.6 : 1.6) + '"/>').join('')).join('') + '</svg></span>';
+    if (DING.indexOf(g.id) >= 0) return thumbImg(dingSrc(g.id));
+    // Kapitel 1 und 2 sind im Look „Isometrisch“: Zielbild nur, wenn das Außenbild schon neu ist (nie zwei Looks auf einem Bildschirm).
+    if (g.kind === 'goal') {
+      if (isoChapter()) return thumbImg(isoAussenSrc(AUSSEN[g.ch]));
+      return thumbImg(aussenSrc(AUSSEN[g.ch]));
+    }
+    if (g.fx && g.fx.weg) return thumbImg((isoChapter() ? 'img/iso/fahrzeug_' : 'img/fahrzeug_') + g.id + '.webp');
+    if (g.kind === 'furnish' && ISO_HOME[g.ch]) {
+      const sc = ISO_HOME[g.ch][Math.min(ISO_HOME[g.ch].length - 1, g.index + 1)];
+      const c = ISO_CROP[g.id] || [50, 50, 200];
+      return '<span class="card-thumb" style="background-image:url(' + sc.bg + ');background-size:' + c[2] + '% auto;background-position:' + c[0] + '% ' + c[1] + '%"></span>';
+    }
+    if (g.kind === 'furnish') {
+      const sc = HOME_SCENES[g.ch][Math.min(HOME_SCENES[g.ch].length - 1, g.index + 1)];
+      const c = CROP[g.id] || [50, 50, 300];
+      return '<span class="card-thumb" style="background-image:url(' + sc.bg + ');background-size:' + c[2] + '% auto;background-position:' + c[0] + '% ' + c[1] + '%"></span>';
+    }
+    return '';
+  }
+
+  function goodCard(g) {
+    const pic = cardThumb(g);
+    const st = D.goodState(save, g);
+    const fx = D.fxText(g);
+    const cls = st === 'owned' ? ' owned' : st === 'later' ? ' later' : save.coins >= g.price ? ' can' : '';
+    return '<button class="card small' + (pic ? ' pic' : '') + cls + '" data-good="' + g.id + '">' + pic +
+      '<span class="card-body"><span class="card-name">' + g.name + '</span>' +
+      (fx ? '<span class="card-fx">' + fx + '</span>' : '') +
+      (st === 'owned' ? '<span class="card-price done">hast du</span>'
+        : st === 'later' ? '<span class="card-price later-note">danach</span>'
+        : '<span class="card-price"><i class="coin sm"></i>' + g.price + '</span>') + '</span></button>';
+  }
+
+  function render() {
+    LF.clamp();
+    const eve = save.phase === 'abend';
+    const ch = chapterNo();
+    $('dayLabel').textContent = 'Tag ' + save.day + ' · ' + (eve ? 'Abend' : 'Morgen');
+    $('who').textContent = save.name;
+    const scene = $('scene');
+    scene.classList.add('bridge');
+    scene.innerHTML = ch >= 2 ? (save.outside ? outsideScene() : homeScene()) + sceneToggle() : bridgeScene();
+    if (ch < 2) startWander(scene); else wanderRun++;
+    LF.showCoins();
+    setNeed('needSatt', save.satt, save.satt < hungerPerNight());
+    setNeed('needKraft', save.kraft, save.kraft < TIRED_BELOW);
+
+    const rent = D.rentDue(save);
+    const hungry = save.satt < hungerPerNight();
+    $('mood').textContent = hungry
+      ? 'Du hast Hunger. Iss etwas, bevor du schlafen gehst, sonst brichst du morgen zusammen.'
+      : save.kraft < TIRED_BELOW ? 'Du bist erschöpft: nur drei Viertel vom Lohn, bis du besser schläfst.'
+      : eve && rent && save.coins < rent ? 'Für die Nacht fehlen dir ' + (rent - save.coins) + ' Münzen (' + D.chapter(save).rentName + ' ' + rent + '). Ohne sie schläfst du vor Sorgen schlecht.'
+      : eve ? 'Feierabend. Überleg, was du mit dem Lohn machst, dann leg dich schlafen.'
+      : 'Ein neuer Tag. Such dir eine Arbeit aus.';
+
+    renderGoal();
+
+    $('foodRow').innerHTML = D.FOOD.map((f) =>
+      '<button class="card small pic' + (save.coins >= f.price ? ' can' : '') + '" data-food="' + f.id + '"' + (save.coins >= f.price ? '' : ' disabled') + '>' + thumbImg(dingSrc(f.id)) +
+      '<span class="card-body"><span class="card-name">' + f.name + '</span><span class="card-fx">Satt +' + f.satt + (f.kraft ? ' · Kraft +' + f.kraft : '') + '</span>' +
+      '<span class="card-price"><i class="coin sm"></i>' + f.price + '</span></span></button>').join('');
+
+    $('goodsTitle').textContent = ch === 1 ? 'Vorankommen' : 'Zuhause';
+    $('goodsRow').innerHTML = D.shop(save).map(goodCard).join('');
+
+    const d = D.sleepDelta(save);
+    if (eve) {
+      $('mainTitle').textContent = 'Schlafen gehen';
+      $('mainSub').textContent = 'Über Nacht: Satt −' + hungerPerNight() + ' · Kraft ' + (d >= 0 ? '+' : '−') + Math.abs(d) +
+        (rent ? ' · ' + D.chapter(save).rentName + ' −' + rent : '');
+    } else if (save.board) {
+      $('mainTitle').textContent = 'Schicht fortsetzen';
+      $('mainSub').textContent = LF.job(save.board.job).name;
+    } else {
+      $('mainTitle').textContent = 'Arbeiten gehen';
+      $('mainSub').textContent = 'Such dir eine Arbeit aus';
+    }
+    $('mainBtn').classList.toggle('sleep', eve);
+  }
+  LF.renderHome = render;
+
+  // ---------- Essen und Besitz ----------
+  $('foodRow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-food]');
+    if (!b || b.disabled) return;
+    const f = D.food(b.dataset.food);
+    if (save.coins < f.price) return;
+    if (save.satt >= 100) { LF.toast('Du bist satt. Heb dir das Geld auf.'); return; }
+    save.coins -= f.price;
+    save.satt += f.satt;
+    save.kraft += f.kraft;
+    LF.clamp();
+    LF.persist();
+    LF.sound('buy');
+    render();
+    LF.bump(document.querySelector('#home .coins'));
+    LF.toast(f.name + ' gegessen. Satt: ' + save.satt + ' von 100.');
+  });
+
+  const buy = $('buyDialog');
+  let buying = null;
+  // „Das bringt dir“ im Kauf-Fenster (Spieler 07.12.2026: „wenn man z.B. auf das Handy klickt … zu sehen was es einem bringt“).
+  // Alles aus den Spielregeln berechnet, damit es immer stimmt.
+  const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+  function gainsOf(g) {
+    const out = [];
+    const after = Object.assign({}, save, { owned: Object.assign({}, save.owned, { [g.id]: true }) });
+    if (g.kind === 'goal') {
+      const next = D.CHAPTERS[g.ch + 1];
+      if (next) {
+        out.push(['🏠', 'Kapitel ' + (g.ch + 1) + ': „' + next.title + '“ beginnt']);
+        const jobsNext = D.JOBS.filter((j) => j.ch === g.ch + 1 && !j.flag);
+        const top = Math.max(...jobsNext.map((j) => j.pay));
+        out.push(['💼', jobsNext.length + ' neue Arbeiten, bis ' + top + ' Münzen je Schicht']);
+        out.push(['🌙', 'Kraft jede Nacht +' + next.kraft]);
+        if (next.rent) out.push(['🔑', 'Dafür ' + next.rentName + ' ' + next.rent + ' Münzen je Nacht', 'minus']);
+      } else out.push(['⭐', 'Das Ziel des ganzen Spiels']);
+      return out;
+    }
+    if (g.gain) out.push(['👓', g.gain]);
+    const d0 = D.sleepDelta(save), d1 = D.sleepDelta(after);
+    if (d1 !== d0) out.push(['🌙', 'Kraft jede Nacht ' + signed(d0) + ' → ' + signed(d1)]);
+    const f = g.fx || {};
+    if (f.hunger) out.push(['🍲', 'Satt sinkt nachts um ' + -f.hunger + ' weniger']);
+    if (f.xp) out.push(['📖', 'Jede Schicht zählt doppelt für die Erfahrung']);
+    if (f.pay) out.push(['🪙', 'Lohn +' + Math.round(f.pay * 100) + ' % bei jeder Arbeit']);
+    if (f.morning) out.push(['☀️', 'Jeden Morgen ' + f.morning + ' Münzen mehr']);
+    if (f.weg) {
+      const k0 = D.fx(save).weg, k1 = D.fx(after).weg;
+      out.push(['🚲', k1 > k0 ? 'Jede Schicht kostet ' + (k1 - k0) + ' Kraft weniger' : 'Kein Vorteil: du hast schon ein schnelleres Fahrzeug']);
+    }
+    for (const j of D.JOBS) {
+      if (j.need !== g.id) continue;
+      const vis = D.jobState(after, j);
+      if (vis === 'open' && D.jobState(save, j) !== 'open') {
+        const more = Math.round(j.pay - Math.max(0, ...D.JOBS.filter((x) => D.jobState(save, x) === 'open').map((x) => x.pay)));
+        out.push(['💼', 'Neue Arbeit: ' + j.name + ' (' + j.pay + ' Münzen je Schicht' + (more > 0 ? ', ' + more + ' mehr als bisher' : '') + ')']);
+      } else if (j.ch > (save.chapter || 1)) out.push(['💼', 'Später nötig für „' + j.name + '“ (Kapitel ' + j.ch + ')']);
+    }
+    if (g.id === 'kleidung' || g.id === 'fein' || g.id === 'tasche' || g.id === 'schirm') out.push(['👕', 'Deine Figur trägt es im Bild']);
+    if (!out.length) out.push(['✨', 'Macht dein Zuhause schöner']);
+    return out;
+  }
+  $('goodsRow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-good]');
+    if (!b) return;
+    const g = D.good(b.dataset.good);
+    if (!g) return;
+    buying = g;
+    const st = D.goodState(save, g);
+    const missing = g.price - save.coins;
+    $('buyName').textContent = g.name;
+    $('buyNote').textContent = g.text;
+    $('buyPic').innerHTML = cardThumb(g);
+    $('buyPic').hidden = !$('buyPic').innerHTML;
+    $('buyGain').innerHTML = gainsOf(g).map((x) => '<li' + (x[2] ? ' class="' + x[2] + '"' : '') + '><span>' + x[0] + '</span>' + x[1] + '</li>').join('');
+    const btn = $('buyBtn');
+    btn.hidden = st !== 'open';
+    btn.disabled = missing > 0;
+    btn.innerHTML = missing > 0 ? 'Noch ' + missing + ' Münzen' : 'Für <i class="coin sm"></i>' + g.price + ' kaufen';
+    const prev = D.prevOf(g);
+    $('buyOwned').textContent = st === 'owned' ? 'Das hast du schon.' : 'Eins nach dem anderen: Das kommt nach „' + (prev ? prev.name : '') + '“ und kostet dann ' + g.price + ' Münzen.';
+    $('buyOwned').hidden = st === 'open';
+    LF.sound('tap');
+    buy.showModal();
+  });
+  $('buyClose').addEventListener('click', () => buy.close());
+  $('buyBtn').addEventListener('click', () => {
+    const g = buying;
+    if (!g) return;
+    const res = D.buy(save, g);
+    if (!res) return;
+    LF.persist();
+    buy.close();
+    LF.sound('buy');
+    LF.buzz(20);
+    render();
+    LF.bump(document.querySelector('#home .coins'));
+    if (res.goal && res.from === 1) {
+      tell('Ein Schlüssel', 'Die Vermieterin zählt die Kaution zweimal. Dann legt sie dir einen Schlüssel in die Hand.\n\nEin Zimmer. Eine Tür, die du abschließen kannst. Ein Bett. Du stehst lange am Fenster und siehst hinunter zur Brücke.\n\nKapitel 1 ist geschafft. Du hast ' + save.day + ' Tage gebraucht.',
+        [{ label: 'Weiter', primary: true, pick: () => story.close() }], isoAussenSrc(AUSSEN[1]));
+    } else if (res.goal && res.from < D.LAST_CHAPTER) {
+      const st = D.goalStory(save, res.from, res.days);
+      tell(st.title, st.text, [{ label: 'Weiter', primary: true, pick: () => story.close() }], isoAussenSrc(AUSSEN[res.from]));
+    } else if (res.goal) {
+      tellSteps(D.finale(save), 0, render);
+    } else {
+      const fx = D.fxText(g);
+      LF.toast(g.name + ' gekauft.' + (fx ? ' ' + fx + '.' : ''));
+      if (g.id === 'kleidung' || g.id === 'fein' || g.id === 'tasche' || g.id === 'schirm') shineFigure();
+    }
+  });
+
+  // ---------- Arbeit ----------
+  const jobs = $('jobDialog');
+  function openJobs() {
+    const ch = chapterNo();
+    // Erst die Arbeit des laufenden Kapitels, dann die des vorigen.
+    const list = D.JOBS.filter((j) => j.ch === ch).concat(D.JOBS.filter((j) => j.ch !== ch));
+    $('jobList').innerHTML = list.map((job) => {
+      const st = D.jobState(save, job);
+      if (st === 'hidden') return '';
+      const lvl = LF.jobLevel(job);
+      const k = LF.shiftKraft(job);
+      return '<button class="job"' + (st === 'locked' ? ' disabled' : '') + ' data-job="' + job.id + '">' +
+        '<span class="job-main"><b>' + job.name + '</b><small>' + (st === 'locked' ? job.needText : job.text) + '</small></span>' +
+        '<span class="job-pay"><b><i class="coin sm"></i>bis ' + LF.payFor(job, 3) + '</b><small>' + job.size + ' × ' + job.size + (k ? ' · Kraft −' + k : '') + (lvl ? ' · Erfahrung ' + lvl : '') + '</small></span></button>';
+    }).join('');
+    $('jobNote').textContent = save.kraft < TIRED_BELOW ? 'Du bist erschöpft: heute nur drei Viertel vom Lohn. Leichtere Arbeit kostet weniger Kraft.'
+      : ch >= 2 ? 'Größeres Rätsel heißt mehr Lohn, kostet aber mehr Kraft. Ohne Tipp und ohne Fehler gibt es den vollen Lohn.'
+      : 'Schwerere Arbeit heißt größeres Rätsel und mehr Lohn. Ohne Tipp und ohne Fehler gibt es den vollen Lohn.';
+    jobs.showModal();
+  }
+  $('jobList').addEventListener('click', (e) => {
+    const b = e.target.closest('.job');
+    if (!b || b.disabled) return;
+    jobs.close();
+    LF.sound('tap');
+    LF.play(b.dataset.job);
+  });
+  $('jobClose').addEventListener('click', () => jobs.close());
+
+  // Wird vom Rätsel aufgerufen, wenn die Schicht geschafft ist.
+  LF.shiftDone = function (job, stars, pay) {
+    D.shiftDone(save, job, stars, pay);
+    LF.clamp();
+    LF.persist();
+  };
+
+  // ---------- Nacht ----------
+  function sleep() {
+    const night = $('night');
+    const info = D.night(save);
+    LF.clamp();
+    LF.persist();
+
+    $('nightText').textContent = 'Tag ' + save.day;
+    night.classList.add('show');
+    setTimeout(() => {
+      render();
+      setTimeout(() => {
+        night.classList.remove('show');
+        setTimeout(() => morning(info), 350);
+      }, 800);
+    }, 450);
+  }
+
+  function morning(info) {
+    const next = () => {
+      const ev = dueEvent();
+      if (ev) runEvent(ev);
+    };
+    if (info.collapsed) {
+      tell('Zusammengebrochen', 'Dir wird schwarz vor Augen. Als du aufwachst, sitzt du in der Suppenküche, und jemand hält dir einen Teller hin.\n\nDu hast einen ganzen Tag verloren' + (info.lost ? ' und ' + info.lost + ' Münzen' : '') + '. Aber du bist wieder auf den Beinen.',
+        [{ label: 'Weiter', primary: true, pick: () => { story.close(); next(); } }]);
+      return;
+    }
+    const ch = chapterNo();
+    let text = 'Du hast ' + info.place + ' geschlafen. Kraft ' + (info.d >= 0 ? '+' : '−') + Math.abs(info.d);
+    if (info.rent && !info.rentMissed) text += ' · ' + D.chapter(save).rentName + ' −' + info.rent;
+    if (info.dog) {
+      text += ch === 1 ? ' · Knick hat Flaschen gefunden: +' + info.dog + ' Münzen'
+        : ' · Am Morgen: +' + info.dog + ' Münzen' + (save.flags.hund ? ' (Knick hat Pfand gefunden)' : '');
+    }
+    if (info.rentMissed) {
+      text = D.chapter(save).rentMiss + ' Deine Münzen sind weg, und vor Sorgen hast du kaum geschlafen: Kraft −' + D.RENT_MISS_KRAFT + '.';
+      LF.toast(text, 6000);
+    } else {
+      LF.toast(text);
+    }
+    next();
+  }
+
+  $('mainBtn').addEventListener('click', () => {
+    LF.sound('tap');
+    if (save.phase === 'abend') sleep();
+    else if (save.board) LF.play(save.board.job);
+    else openJobs();
+  });
+
+  // ---------- Figur anlegen ----------
+  const create = $('createDialog');
+  create.addEventListener('cancel', (e) => e.preventDefault());
+  let pickedLook = 0;
+  let pickedDog = 0;
+  function renderLooks() {
+    let figs = '';
+    for (let i = 0; i < FIGURES; i++) {
+      figs += '<button class="look' + (i === pickedLook ? ' on' : '') + '" data-look="' + i + '" aria-label="Figur ' + (i + 1) + '">' +
+        '<img src="' + isoFigSrc(i, 'alt') + '" alt="" draggable="false"' + fallback(figSrc(i, 'alt')) + '></button>';
+    }
+    $('lookRow').innerHTML = figs;
+    $('dogRow').innerHTML = DOGS.map((d, i) =>
+      '<button class="look dog' + (i === pickedDog ? ' on' : '') + '" data-dog="' + i + '" aria-label="' + d.name + '">' +
+      '<img src="' + isoDogSrc(i) + '" alt="" draggable="false"' + fallback(dogSrc(i)) + '></button>').join('');
+  }
+  function pickFrom(e) {
+    const b = e.target.closest('.look');
+    if (!b) return;
+    if (b.dataset.dog !== undefined) pickedDog = Number(b.dataset.dog);
+    else pickedLook = Number(b.dataset.look);
+    LF.sound('tap');
+    renderLooks();
+  }
+  $('lookRow').addEventListener('click', pickFrom);
+  $('dogRow').addEventListener('click', pickFrom);
+  $('createBtn').addEventListener('click', () => {
+    save.name = ($('nameInput').value || '').trim().slice(0, 14) || 'Mika';
+    save.look = pickedLook;
+    save.dog = pickedDog;
+    save.created = true;
+    LF.persist();
+    create.close();
+    render();
+    tell('Unter der Brücke', 'Es ist noch dunkel. Über dir rauscht der Verkehr, neben dir der Fluss. Du hast einen Karton, eine dünne Jacke und leere Taschen.\n\nAm Ufer liegen Pfandflaschen, jede bringt ein paar Münzen. Heute musst du etwas essen. Und irgendwann willst du hier raus.',
+      [{ label: 'Aufstehen', primary: true, pick: () => { story.close(); LF.afterIntro(); } }]);
+  });
+
+  LF.startLife = function () {
+    render();
+    if (!save.created) {
+      renderLooks();
+      create.showModal();
+    } else if (save.phase === 'morgen' && !save.board) {
+      const ev = dueEvent();
+      if (ev) runEvent(ev);
+    }
+  };
+})();

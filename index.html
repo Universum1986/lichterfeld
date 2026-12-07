@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#a9d2e6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Lichterfeld</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="life.css">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="puzzle.css">
+  <link rel="stylesheet" href="design_iso.css">
+</head>
+<body>
+  <!-- Leben -->
+  <section class="screen" id="home">
+    <header class="top">
+      <div>
+        <div class="eyebrow" id="dayLabel">Tag 1 · Morgen</div>
+        <h1 id="who">Mika</h1>
+      </div>
+      <div class="top-right">
+        <div class="coins" aria-label="Münzen"><i class="coin"></i><span data-coins>0</span></div>
+        <button class="round help-open" aria-label="Regeln und Einstellungen">?</button>
+      </div>
+    </header>
+
+    <div class="scene" id="scene"></div>
+
+    <div class="needs">
+      <div class="need" id="needSatt"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.2 1.2-1.6 1.2-3M12 7.5c0-1.2 1.2-1.6 1.2-3M16 7.5c0-1.2 1.2-1.6 1.2-3"/></svg>Satt</span><span class="bar"><i></i></span><b>60</b></div>
+      <div class="need" id="needKraft"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M13.5 2 4.5 13.5h6.5L10 22l9.5-12h-7z"/></svg>Kraft</span><span class="bar"><i></i></span><b>60</b></div>
+    </div>
+    <p class="mood" id="mood" aria-live="polite"></p>
+
+    <div class="goal" id="goal"></div>
+
+    <h3 class="row-title">Essen</h3>
+    <div class="shop" id="foodRow"></div>
+
+    <h3 class="row-title" id="goodsTitle">Vorankommen</h3>
+    <div class="shop" id="goodsRow"></div>
+
+    <div class="play-wrap">
+      <button class="play" id="mainBtn"><span id="mainTitle">Arbeiten gehen</span><small id="mainSub"></small></button>
+      <button class="ghost" id="quitShift" hidden>Schicht abbrechen (kein Lohn, der Tag ist vorbei)</button>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="night" id="night" aria-hidden="true"><span id="nightText"></span></div>
+  </section>
+
+  <!-- Rätsel -->
+  <section class="screen" id="play" hidden>
+    <header class="top">
+      <button class="round" id="backBtn" aria-label="Zurück zum Lager">‹</button>
+      <div class="levelinfo">
+        <span id="levelLabel">Flaschen sammeln</span>
+        <span class="sub" id="sizeLabel">Tag 1 · 5 × 5</span>
+      </div>
+      <div class="top-right">
+        <div class="coins" aria-label="Münzen"><i class="coin"></i><span data-coins>0</span></div>
+        <button class="round help-open" aria-label="So geht's">?</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <span id="lightCount">Lichter 0 / 5</span>
+      <span class="mid"><span class="lives" id="lives" aria-label="Noch 3 von 3 Leben"><b>♥♥♥</b><i></i></span><span class="stars" id="liveStars">★★★</span></span>
+      <span id="timer" aria-label="Zeit">0:00</span>
+    </div>
+
+    <div class="rule-bar" aria-label="Regeln"><div class="rule-chip"><svg class="mini-grid" viewBox="0 0 31 31" aria-hidden="true"><rect x="0" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="10.5" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M13.3 2.8l3.9 3.9M17.2 2.8l-3.9 3.9" class="m-x"/><rect x="21" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="0" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M2.8 13.3l3.9 3.9M6.7 13.3l-3.9 3.9" class="m-x"/><rect x="10.5" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><circle cx="15.25" cy="15.25" r="3.1" class="m-light"/><rect x="21" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M23.8 13.3l3.9 3.9M27.7 13.3l-3.9 3.9" class="m-x"/><rect x="0" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="10.5" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M13.3 23.8l3.9 3.9M17.2 23.8l-3.9 3.9" class="m-x"/><rect x="21" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/></svg><span>1 Licht je Zeile und Spalte</span></div><div class="rule-chip"><svg class="mini-grid" viewBox="0 0 31 31" aria-hidden="true"><rect x="0" y="0" width="9.5" height="9.5" rx="2.2" class="m-col"/><circle cx="4.75" cy="4.75" r="3.1" class="m-light"/><rect x="10.5" y="0" width="9.5" height="9.5" rx="2.2" class="m-col"/><path d="M13.3 2.8l3.9 3.9M17.2 2.8l-3.9 3.9" class="m-x"/><rect x="21" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="0" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-col"/><path d="M2.8 13.3l3.9 3.9M6.7 13.3l-3.9 3.9" class="m-x"/><rect x="10.5" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-col"/><path d="M13.3 13.3l3.9 3.9M17.2 13.3l-3.9 3.9" class="m-x"/><rect x="21" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="0" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="10.5" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><rect x="21" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/></svg><span>1 Licht je Farbfeld</span></div><div class="rule-chip"><svg class="mini-grid" viewBox="0 0 31 31" aria-hidden="true"><rect x="0" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M2.8 2.8l3.9 3.9M6.7 2.8l-3.9 3.9" class="m-x"/><rect x="10.5" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M13.3 2.8l3.9 3.9M17.2 2.8l-3.9 3.9" class="m-x"/><rect x="21" y="0" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M23.8 2.8l3.9 3.9M27.7 2.8l-3.9 3.9" class="m-x"/><rect x="0" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M2.8 13.3l3.9 3.9M6.7 13.3l-3.9 3.9" class="m-x"/><rect x="10.5" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><circle cx="15.25" cy="15.25" r="3.1" class="m-light"/><rect x="21" y="10.5" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M23.8 13.3l3.9 3.9M27.7 13.3l-3.9 3.9" class="m-x"/><rect x="0" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M2.8 23.8l3.9 3.9M6.7 23.8l-3.9 3.9" class="m-x"/><rect x="10.5" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M13.3 23.8l3.9 3.9M17.2 23.8l-3.9 3.9" class="m-x"/><rect x="21" y="21" width="9.5" height="9.5" rx="2.2" class="m-cell"/><path d="M23.8 23.8l3.9 3.9M27.7 23.8l-3.9 3.9" class="m-x"/></svg><span>Lichter berühren sich nie</span></div></div>
+
+    <div class="region-track" id="regionTrack" aria-hidden="true"></div>
+    <div class="board" id="board" role="grid" aria-label="Spielfeld"></div>
+
+    <p class="message" id="message" aria-live="polite"></p>
+
+    <nav class="actions">
+      <button id="undoBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="lbl">Zurück</span></button>
+      <button id="hintBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1.2 1.6 1.2 2.5h5.6c0-.9.4-1.7 1.2-2.5A6 6 0 0 0 12 3z"/></svg><span class="lbl">Tipp</span></button>
+      <button id="resetBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg><span class="lbl">Leeren</span></button>
+      <button id="autoBtn" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="6" cy="6" r="1.8"/><circle cx="12" cy="6" r="1.8"/><circle cx="18" cy="6" r="1.8"/><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/><circle cx="6" cy="18" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/></svg><span class="lbl">Punkte an</span></button>
+    </nav>
+  </section>
+
+  <dialog id="createDialog">
+    <h2>Wer bist du?</h2>
+    <p class="how">Such dir eine Figur aus und gib ihr einen Namen.</p>
+    <div class="look-row" id="lookRow"></div>
+    <p class="how dog-how">Und irgendwann läuft dir ein Hund zu. Welcher?</p>
+    <div class="dog-row" id="dogRow"></div>
+    <label class="field">Name
+      <input id="nameInput" type="text" maxlength="14" placeholder="Mika" autocomplete="off" enterkeyhint="done">
+    </label>
+    <button class="primary" id="createBtn">Das bin ich</button>
+  </dialog>
+
+  <dialog id="storyDialog">
+    <img class="story-pic" id="storyPic" alt="" hidden draggable="false">
+    <h2 id="storyTitle"></h2>
+    <p class="story-text" id="storyText"></p>
+    <div class="story-options" id="storyOptions"></div>
+  </dialog>
+
+  <dialog id="jobDialog">
+    <h2>Was arbeitest du heute?</h2>
+    <div class="job-list" id="jobList"></div>
+    <p class="how" id="jobNote"></p>
+    <button class="ghost" id="jobClose">Zurück</button>
+  </dialog>
+
+  <dialog id="helpDialog">
+    <h2>So geht's</h2>
+    <p class="how"><strong>Dein Leben:</strong> Jeder Tag ist eine Schicht Arbeit. Vom Lohn kaufst du Essen, den Rest sparst du oder
+      steckst ihn in Dinge, die dich weiterbringen. Über Nacht wirst du hungrig. Gehst du hungrig schlafen, brichst du zusammen.
+      Sobald du ein Zuhause hast, kostet es jede Nacht Miete.</p>
+    <p><strong>Die Arbeit ist ein Rätsel.</strong> Stelle so viele Lichter auf das Brett, wie es Zeilen hat:</p>
+    <ul class="rules">
+      <li><strong>1</strong> Licht in jeder Zeile und jeder Spalte.</li>
+      <li><strong>1</strong> Licht in jedem Farbfeld.</li>
+      <li>Lichter berühren sich nie, auch nicht über Eck.</li>
+    </ul>
+    <p class="how"><strong>Tippen:</strong> erst Kreuz (hier sicher kein Licht), dann Licht, dann wieder leer.
+      <strong>Wischen:</strong> mehrere Kreuze auf einmal.</p>
+    <p class="how"><strong>Punkte:</strong> zeigen Felder, auf die neben deinen Lichtern keines mehr darf.
+      <strong>Knöpfe unten:</strong> „Zurück“ nimmt den letzten Zug zurück, „Tipp“ zeigt ein richtiges Feld (dann nur noch ★),
+      „Leeren“ räumt das Brett ab, „Punkte“ blendet die Punkte ein oder aus.</p>
+    <p class="how"><strong>Leben:</strong> Du hast 3 <span class="heart">♥</span> je Schicht. Setzt du ein Licht auf ein falsches Feld,
+      wird es rot angekreuzt und du verlierst ein Leben. Ohne Leben ist die Schicht verloren: kein Lohn, der Tag ist vorbei.</p>
+    <p class="how"><strong>Lohn:</strong> <span class="gold">★★★</span> ohne Fehler und ohne Tipp bringt den vollen Lohn,
+      <span class="gold">★★</span> (ein Fehler) 80 %, <span class="gold">★</span> (zwei Fehler oder Tipp) 60 %.</p>
+    <button class="toggle" id="soundBtn" aria-pressed="true">Ton und Vibration: an</button>
+    <button class="primary" id="helpClose">Verstanden</button>
+  </dialog>
+
+  <dialog id="winDialog">
+    <div class="win-stars" id="winStars"></div>
+    <h2 id="winTitle">Schicht geschafft!</h2>
+    <p id="winText"></p>
+    <div class="win-coins" id="winCoins"><i class="coin"></i><span id="winAmount">+0</span></div>
+    <p class="win-goal" id="winGoal"></p>
+    <button class="primary" id="winPrimary">Feierabend</button>
+  </dialog>
+
+  <dialog id="buyDialog">
+    <div class="buy-thumb" id="buyPic"></div>
+    <h2 id="buyName"></h2>
+    <p class="gain-title">Das bringt dir:</p>
+    <ul class="gain" id="buyGain"></ul>
+    <p id="buyNote"></p>
+    <p class="how" id="buyOwned" hidden>Das hast du schon.</p>
+    <button class="primary" id="buyBtn"></button>
+    <button class="ghost" id="buyClose">Schließen</button>
+  </dialog>
+
+  <script src="js/generator.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/life.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
