@@ -663,7 +663,7 @@
   // ---------- A1. Tagesaufgabe ----------
   // Jeden Morgen eine kleine Aufgabe, fest aus Tag und Kapitel. Belohnung einmal je Tag; unerfüllt verfällt sie ohne Strafe.
   // Plan nannte 6/12/25/45/70; die Simulation zeigte dann Kapitel 1 und 2 um 3 bis 5 Tage schneller (Ziel: höchstens 2), darum gesenkt (08.12.2026).
-  D.DAILY_REWARD = [2, 5, 15, 25, 40]; // Münzen je Kapitel 1 bis 5
+  D.DAILY_REWARD = [8, 15, 30, 50, 80]; // Münzen je Kapitel 1 bis 5
   D.dailyReward = (s) => D.DAILY_REWARD[chOf(s) - 1];
   const round5 = (v) => Math.max(5, Math.round(v / 5) * 5);
   D.openJobs = (s) => D.JOBS.filter((j) => D.jobState(s, j) === 'open');
@@ -882,12 +882,13 @@
     s.coins += a; b.spar -= a;
     return a;
   };
-  // Zins jede Nacht: 1 % (abgerundet, ab 50 Münzen mindestens 1). Das Sparbuch geht beim Zusammenbruch nicht verloren.
+  // Zins jede Nacht: 5 % (Spieler 08.12.2026; abgerundet, ab 20 Münzen mindestens 1). Das Sparbuch geht beim Zusammenbruch nicht verloren.
+  D.ZINS = 0.05;
   D.interest = function (s) {
     if (!D.canBank(s)) return 0;
     const b = D.bank(s);
-    let i = Math.floor(b.spar * 0.01);
-    if (b.spar >= 50) i = Math.max(1, i);
+    let i = Math.floor(b.spar * D.ZINS);
+    if (b.spar >= 20) i = Math.max(1, i);
     b.spar += i;
     b.zinsen = i;
     return i;

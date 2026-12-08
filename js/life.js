@@ -791,7 +791,7 @@
   function renderBank() {
     const b = D.bank(save);
     let h = '<p class="how">Anteile können steigen und fallen. Das Sparbuch ist sicher.</p>' +
-      '<section class="bank-sec"><h3>Sparbuch</h3><p class="bank-big"><b>' + b.spar + '</b> Münzen<small>Zinsen gestern: +' + b.zinsen + ' (1 % jede Nacht)</small></p>' +
+      '<section class="bank-sec"><h3>Sparbuch</h3><p class="bank-big"><b>' + b.spar + '</b> Münzen<small>Zinsen gestern: +' + b.zinsen + ' (' + Math.round(D.ZINS * 100) + ' % jede Nacht)</small></p>' +
       '<div class="bank-btns"><span>Einzahlen</span>' +
       [10, 50].map((a) => '<button data-bank="dep' + a + '"' + (save.coins >= a ? '' : ' disabled') + '>+' + a + '</button>').join('') +
       '<button data-bank="depall"' + (save.coins > D.SPAR_KEEP ? '' : ' disabled') + '>alles über ' + D.SPAR_KEEP + '</button></div>' +
