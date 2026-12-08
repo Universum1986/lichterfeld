@@ -55,8 +55,7 @@
       disabled: o.need && !o.need(save),
       note: o.needText,
       pick: () => {
-        o.run(save);
-        save.seen[ev.id] = true;
+        D.pick(save, ev, o); // run, gesehen merken und eventDay setzen (08.12.2026)
         LF.clamp();
         LF.persist();
         render();
@@ -65,7 +64,8 @@
     })));
   }
 
-  const dueEvent = () => D.dueEvent(save);
+  // Seit 08.12.2026: Geschichte, dann Firmen-Erlebnis, dann kleines Erlebnis (nur Kapitel 1).
+  const dueEvent = () => D.morningEvent(save);
 
   // ---------- Szene: gemalte Ebenen (Bildwelt „Ein Licht mehr“, Bilder aus Higgsfield in img/) ----------
   // Maße in Pixeln der gemalten Bilder (1536 × 2752); im Spiel als Prozent gesetzt.
@@ -719,8 +719,159 @@
       $('mainSub').textContent = 'Such dir eine Arbeit aus';
     }
     $('mainBtn').classList.toggle('sleep', eve);
+    renderExtras();
   }
-  LF.renderHome = render;
+  // Nach dem Rätsel: Geschichte zum vollen Album, einmal (08.12.2026).
+  LF.renderHome = function () {
+    render();
+    if (LF.pendingStory) {
+      const st = LF.pendingStory;
+      LF.pendingStory = null;
+      setTimeout(() => tell(st.title, st.text, [{ label: 'Weiter', primary: true, pick: () => story.close() }]), 300);
+    }
+  };
+
+  // ---------- Tagesaufgabe, Fundstücke, Bank, Firma (08.12.2026, Plan_Wirtschaft_und_Kapitel1.md) ----------
+  // Bilder (img/iso/fund_*, anteil_*, firma_*, geld_bank) kommen später; fehlt eins, fällt es sauber weg (onerror) oder ein Ersatzzeichen bleibt.
+  const fmt1 = (v) => v.toFixed(1).replace('.', ',');
+  const imgOpt = (src, cls) => '<img class="' + (cls || '') + '" src="' + src + '" alt="" draggable="false" onerror="this.remove()">';
+  function renderExtras() {
+    // Heute
+    const d = D.daily(save);
+    $('dailyCard').innerHTML = '<span class="daily-mark' + (d.done ? ' done' : '') + '">' + (d.done ? '✓' : '★') + '</span><span class="daily-body"><b>Heute: ' + D.dailyText(save) + '</b><small>' +
+      (d.done ? 'Geschafft! Die Belohnung hast du.' : 'Belohnung: ' + D.dailyReward(save) + ' Münzen') + '</small></span>';
+    $('dailyCard').classList.toggle('done', d.done);
+    // Fundstücke (nur Kapitel 1)
+    const fc = $('findsCard');
+    const n = D.findCount(save);
+    fc.hidden = chapterNo() !== 1;
+    if (!fc.hidden) {
+      if (n >= D.FINDS.length) fc.innerHTML = '<span class="finds-title"><b>Album voll</b><small>Alle 6 Fundstücke vom Fluss gesammelt.</small></span>';
+      else fc.innerHTML = '<span class="finds-title"><b>Fundstücke am Fluss</b><small>' + n + ' von ' + D.FINDS.length + ' gefunden. Nach einer Schicht liegt manchmal etwas am Ufer.</small></span><span class="finds-row">' +
+        D.FINDS.map((f) => save.finds[f.id]
+          ? '<button class="slot on" data-find="' + f.id + '" style="--c:' + f.color + '" aria-label="' + f.name + '"><b>' + f.letter + '</b><img src="img/iso/fund_' + f.id + '.webp" alt="" draggable="false" onload="this.parentNode.classList.add(\'has-img\')" onerror="this.remove()"></button>'
+          : '<span class="slot" aria-label="noch nicht gefunden"><b>?</b></span>').join('') + '</span>';
+    }
+    // Geld und Firma
+    const ch = chapterNo();
+    $('moneyTitle').hidden = $('moneyRow').hidden = ch < 2;
+    if (ch >= 2) {
+      const b = D.bank(save);
+      let h = '<button class="card small pic' + (b.spar > 0 || save.coins >= 10 ? ' can' : '') + '" data-open="bank">' + thumbImg('img/iso/geld_bank.webp') +
+        '<span class="card-body"><span class="card-name">Geld anlegen</span><span class="card-fx">Sparbuch: ' + b.spar + (D.canShares(save) ? ' · Anteile: ' + D.sharesValue(save) : '') + '</span><span class="card-price">Bank</span></span></button>';
+      if (D.canFirma(save)) {
+        const art = D.firmaArt(save);
+        h += art
+          ? '<button class="card small pic owned" data-open="firma">' + thumbImg('img/iso/firma_' + art.id + '.webp') + '<span class="card-body"><span class="card-name">' + art.name + '</span><span class="card-fx">Stufe ' + save.firma.level + ' · +' + D.firmaIncome(save) + ' je Morgen</span><span class="card-price done">deine Firma</span></span></button>'
+          : '<button class="card small pic' + (save.coins >= D.FIRMA_FOUND ? ' can' : '') + '" data-open="firma"><span class="card-thumb help-thumb firm-thumb" aria-hidden="true">🏪</span><span class="card-body"><span class="card-name">Eigene Firma</span><span class="card-fx">Gründen und ausbauen</span><span class="card-price"><i class="coin sm"></i>' + D.FIRMA_FOUND + '</span></span></button>';
+      }
+      $('moneyRow').innerHTML = h;
+    }
+  }
+  $('findsCard').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-find]');
+    const f = b && D.FINDS.find((x) => x.id === b.dataset.find);
+    if (f) { LF.sound('tap'); LF.toast(f.name + ': ' + f.text); }
+  });
+  $('moneyRow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open]');
+    if (!b) return;
+    LF.sound('tap');
+    if (b.dataset.open === 'bank') { renderBank(); $('bankDialog').showModal(); }
+    else { firmArmed = ''; renderFirma(); $('firmaDialog').showModal(); }
+  });
+
+  // Bank: Sparbuch ab Kapitel 2, Anteile ab Kapitel 3.
+  function spark(h) {
+    if (h.length < 2) h = [h[0], h[0]];
+    const mn = Math.min.apply(null, h), mx = Math.max.apply(null, h), r = mx - mn || 1;
+    const pts = h.map((v, i) => (i * 96 / (h.length - 1)).toFixed(1) + ',' + (24 - (v - mn) / r * 22).toFixed(1)).join(' ');
+    return '<svg class="spark ' + (h[h.length - 1] >= h[0] ? 'up' : 'down') + '" viewBox="0 0 96 26" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  function renderBank() {
+    const b = D.bank(save);
+    let h = '<p class="how">Anteile können steigen und fallen. Das Sparbuch ist sicher.</p>' +
+      '<section class="bank-sec"><h3>Sparbuch</h3><p class="bank-big"><b>' + b.spar + '</b> Münzen<small>Zinsen gestern: +' + b.zinsen + ' (1 % jede Nacht)</small></p>' +
+      '<div class="bank-btns"><span>Einzahlen</span>' +
+      [10, 50].map((a) => '<button data-bank="dep' + a + '"' + (save.coins >= a ? '' : ' disabled') + '>+' + a + '</button>').join('') +
+      '<button data-bank="depall"' + (save.coins > D.SPAR_KEEP ? '' : ' disabled') + '>alles über ' + D.SPAR_KEEP + '</button></div>' +
+      '<div class="bank-btns"><span>Abheben</span>' +
+      [10, 50].map((a) => '<button data-bank="wd' + a + '"' + (b.spar >= a ? '' : ' disabled') + '>' + a + '</button>').join('') +
+      '<button data-bank="wdall"' + (b.spar > 0 ? '' : ' disabled') + '>alles</button></div></section>';
+    if (!D.canShares(save)) {
+      h += '<section class="bank-sec"><h3>Anteile</h3><p class="how">Ab Kapitel 3 kannst du Anteile an Läden der Stadt kaufen.</p></section>';
+    } else {
+      h += '<section class="bank-sec"><h3>Anteile</h3>' + (b.news ? '<p class="bank-news">' + b.news + '</p>' : '');
+      D.SHARES.forEach((sh) => {
+        const k = D.kurs(save, sh.id), own = D.sharesOwned(save, sh.id), ch = D.kursChange(save, sh.id);
+        h += '<div class="share"><span class="share-pic">' + imgOpt('img/iso/anteil_' + sh.id + '.webp') + '</span><span class="share-main"><b>' + sh.name + '</b><small>Kurs ' + k + ' · ' +
+          '<em class="' + (ch >= 0 ? 'up' : 'down') + '">' + (ch >= 0 ? '+' : '−') + fmt1(Math.abs(ch)) + ' %</em></small><small>Du hast ' + own + ' · Wert ' + own * k + '</small></span>' + spark(D.kursHist(save, sh.id)) +
+          '<span class="share-btns"><button data-bank="buy:' + sh.id + '"' + (save.coins >= k ? '' : ' disabled') + '>Kaufen</button><button data-bank="sell:' + sh.id + '"' + (own > 0 ? '' : ' disabled') + '>Verkaufen</button></span></div>';
+      });
+      h += '<p class="how">Verkaufen kostet 2 % Gebühr (mindestens 1 Münze).</p></section>';
+    }
+    $('bankBody').innerHTML = h;
+  }
+  $('bankBody').addEventListener('click', (e) => {
+    const bt = e.target.closest('[data-bank]');
+    if (!bt || bt.disabled) return;
+    const a = bt.dataset.bank;
+    if (a === 'depall') D.depositAll(save);
+    else if (a.indexOf('dep') === 0) D.deposit(save, Number(a.slice(3)));
+    else if (a === 'wdall') D.withdraw(save, D.bank(save).spar);
+    else if (a.indexOf('wd') === 0) D.withdraw(save, Number(a.slice(2)));
+    else if (a.indexOf('buy:') === 0) D.buyShare(save, a.slice(4), 1);
+    else if (a.indexOf('sell:') === 0) {
+      const r = D.sellShare(save, a.slice(5), 1);
+      if (r) LF.toast('Verkauft für ' + r.gross + ' Münzen, Gebühr ' + r.fee + '.');
+    }
+    LF.sound('buy');
+    LF.persist();
+    renderBank();
+    render();
+  });
+  $('bankClose').addEventListener('click', () => $('bankDialog').close());
+
+  // Firma: Gründen (Art wählen, mit zweitem Tippen bestätigen), später Stufen kaufen.
+  let firmArmed = '';
+  function renderFirma() {
+    const f = save.firma;
+    let h = '';
+    if (!f) {
+      h = '<p class="how">Gründen kostet ' + D.FIRMA_FOUND + ' Münzen. Du wählst einmal, später kannst du nicht wechseln. Du bekommst jeden Morgen Einnahmen.</p>' +
+        D.FIRMEN.map((a) => {
+          const locked = a.flag && !save.flags[a.flag];
+          const can = !locked && save.coins >= D.FIRMA_FOUND;
+          return '<div class="firm-opt' + (locked ? ' locked' : '') + '"><span class="share-pic">' + imgOpt('img/iso/firma_' + a.id + '.webp') + '</span><span class="share-main"><b>' + a.name + '</b><small>' + a.text + '</small>' +
+            (locked ? '<small>' + a.flagText + '</small>' : '') + '</span><button data-firma="found:' + a.id + '"' + (can ? '' : ' disabled') + '>' + (firmArmed === a.id ? 'Wirklich gründen?' : 'Gründen') + '</button></div>';
+        }).join('') + (save.coins < D.FIRMA_FOUND ? '<p class="how">Dir fehlen noch ' + (D.FIRMA_FOUND - save.coins) + ' Münzen.</p>' : '');
+    } else {
+      const art = D.firmaArt(save), next = D.firmaNext(save);
+      h = '<div class="firm-big">' + imgOpt('img/iso/firma_' + art.id + '.webp') + '</div><p class="bank-big"><b>' + art.name + '</b><small>Stufe ' + f.level + ' von ' + D.FIRMA_LEVELS.length + ' · Einnahme je Morgen: ' + D.firmaIncome(save) + ' Münzen</small></p>' +
+        (D.firmaKnows(save) ? '<p class="bank-news">Du kennst dich aus: +20 %</p>' : '') +
+        (next ? '<button class="primary" data-firma="up"' + (save.coins >= next.cost ? '' : ' disabled') + '>Mitarbeiter einstellen: Stufe ' + (f.level + 1) + ' für ' + next.cost + ' Münzen</button><p class="how">Danach bringt die Firma ' + next.inc + ' Münzen je Morgen' + (D.firmaKnows(save) ? ' (plus 20 %)' : '') + '.</p>'
+          : '<p class="how">Mehr Mitarbeiter gehen nicht: Die Firma ist ganz ausgebaut.</p>');
+    }
+    $('firmaBody').innerHTML = h;
+  }
+  $('firmaBody').addEventListener('click', (e) => {
+    const bt = e.target.closest('[data-firma]');
+    if (!bt || bt.disabled) return;
+    const a = bt.dataset.firma;
+    if (a.indexOf('found:') === 0) {
+      const id = a.slice(6);
+      if (firmArmed !== id) { firmArmed = id; LF.sound('tap'); renderFirma(); return; }
+      if (!D.foundFirma(save, id)) return;
+      firmArmed = '';
+      LF.sound('buy'); LF.buzz(20); LF.persist(); renderFirma(); render();
+      LF.toast('Deine Firma ist gegründet. Ab morgen bringt sie jeden Morgen etwas ein.');
+    } else if (a === 'up') {
+      if (!D.upgradeFirma(save)) return;
+      LF.sound('buy'); LF.buzz(20); LF.persist(); renderFirma(); render();
+      LF.toast('Neue Stufe: ' + save.firma.level + '.');
+    }
+  });
+  $('firmaClose').addEventListener('click', () => $('firmaDialog').close());
 
   // ---------- Essen und Besitz ----------
   $('foodRow').addEventListener('click', (e) => {
@@ -737,7 +888,10 @@
     LF.sound('buy');
     render();
     LF.bump(document.querySelector('#home .coins'));
-    LF.toast(f.name + ' gegessen. Satt: ' + save.satt + ' von 100.');
+    // Tagesaufgabe „Iss etwas Warmes“ (08.12.2026)
+    const dr = D.dailyCheck(save, { type: 'eat', index: D.foods(save).findIndex((x) => x.id === f.id) });
+    if (dr) { LF.persist(); render(); }
+    LF.toast(f.name + ' gegessen. Satt: ' + save.satt + ' von 100.' + (dr ? ' Tagesaufgabe geschafft: +' + dr : ''));
   });
 
   const buy = $('buyDialog');
@@ -864,10 +1018,11 @@
   $('jobClose').addEventListener('click', () => jobs.close());
 
   // Wird vom Rätsel aufgerufen, wenn die Schicht geschafft ist.
-  LF.shiftDone = function (job, stars, pay) {
-    D.shiftDone(save, job, stars, pay);
+  LF.shiftDone = function (job, stars, pay, extra) {
+    const res = D.shiftDone(save, job, stars, pay, extra);
     LF.clamp();
     LF.persist();
+    return res;
   };
 
   // ---------- Nacht ----------
@@ -905,6 +1060,10 @@
       text += ch === 1 ? ' · Knick hat Flaschen gefunden: +' + info.dog + ' Münzen'
         : ' · Am Morgen: +' + info.dog + ' Münzen' + (save.flags.hund ? ' (Knick hat Pfand gefunden)' : '');
     }
+    if (info.firma) text += ' · Deine Firma hat eingebracht: +' + info.firma;
+    if (info.zins) text += ' · Zinsen: +' + info.zins;
+    if (info.daily) text += ' · Tagesaufgabe geschafft: +' + info.daily;
+    if (info.news) text += ' · Neuigkeit: ' + info.news;
     if (info.rentMissed) {
       text = D.chapter(save).rentMiss + ' Deine Münzen sind weg, und vor Sorgen hast du kaum geschlafen: Kraft −' + D.RENT_MISS_KRAFT + '.';
       LF.toast(text, 6000);

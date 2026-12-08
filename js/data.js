@@ -61,11 +61,11 @@
     { id: 'essen', name: 'Warmes Essen', price: 15, satt: 80, kraft: 8 },
   ];
   // Ab Kapitel 2 anderes Essen (Spieler 08.12.2026: „Level 2 soll auch anderes Essen haben.“): mehr Kraft, weil die Arbeit mehr kostet.
-  // pic: Bild img/iso/ding_<pic>.webp. Bis eigene Bilder da sind, zeigen sie die Bilder der Straßen-Gerichte.
+  // Bilder img/iso/ding_<id>.webp (Bogen 3 vom 08.12.2026, Job 191faebe).
   D.FOOD_LATER = [
-    { id: 'stulle', pic: 'broetchen', name: 'Kaffee und Butterbrot', price: 6, satt: 25, kraft: 3 },
-    { id: 'eintopf', pic: 'suppe', name: 'Eintopf vom Herd', price: 12, satt: 55, kraft: 6 },
-    { id: 'pasta', pic: 'essen', name: 'Nudeln mit Salat', price: 20, satt: 85, kraft: 12 },
+    { id: 'stulle', name: 'Kaffee und Butterbrot', price: 6, satt: 25, kraft: 3 },
+    { id: 'eintopf', name: 'Eintopf vom Herd', price: 12, satt: 55, kraft: 6 },
+    { id: 'pasta', name: 'Nudeln mit Salat', price: 20, satt: 85, kraft: 12 },
   ];
   D.foods = (s) => ((s.chapter || 1) >= 2 ? D.FOOD_LATER : D.FOOD);
 
@@ -208,7 +208,9 @@
 
   D.jobLevel = (s, job) => Math.min(3, Math.floor(((s.shifts[job.id] || 0) + ((s.xpBonus && s.xpBonus[job.id]) || 0)) / 5));
   D.payFor = (s, job, stars) =>
-    Math.round(job.pay * D.STAR_SHARE[stars - 1] * (1 + 0.1 * D.jobLevel(s, job)) * (1 + D.fx(s).pay) * (s.kraft < D.TIRED_BELOW ? 0.75 : 1));
+    // 08.12.2026 (Wunsch „mehr Inhalt in Kapitel 1“): am Tag des kaputten Pfandautomaten gibt es für Flaschen nur den halben Lohn.
+    Math.round(job.pay * D.STAR_SHARE[stars - 1] * (1 + 0.1 * D.jobLevel(s, job)) * (1 + D.fx(s).pay) * (s.kraft < D.TIRED_BELOW ? 0.75 : 1) *
+      (job.id === 'flaschen' && s.flags && s.flags.pfandDay === s.day ? 0.5 : 1));
 
   // 'hidden' (nicht dran), 'locked' (Voraussetzung fehlt) oder 'open'.
   D.jobState = function (s, job) {
@@ -228,13 +230,16 @@
   };
   D.sleepPlace = (s) => ((s.chapter || 1) >= 2 ? D.chapter(s).place
     : s.owned.zimmer ? 'in deinem Zimmer' : s.owned.zelt ? 'im Zelt' : s.owned.schlafsack ? 'im Schlafsack' : 'auf dem Karton');
-  D.hungerPerNight = (s) => Math.max(10, D.HUNGER_PER_NIGHT + (s.flags.hund ? 5 : 0) + D.fx(s).hunger);
+  // 08.12.2026: die Thermoskanne vom Flohmarkt (kleines Erlebnis) hält warm: Satt sinkt nachts um 3 weniger.
+  D.hungerPerNight = (s) => Math.max(10, D.HUNGER_PER_NIGHT + (s.flags.hund ? 5 : 0) + D.fx(s).hunger - (s.flags.thermos ? 3 : 0));
   // Die Nacht des Einzugs ist frei (die Kaution deckt sie).
   D.rentDue = (s) => ((s.chapter || 1) >= 2 && s.day !== s.chapterDay ? D.chapter(s).rent : 0);
   D.morningCoins = (s) => (s.flags.hund ? 3 : 0) + D.fx(s).morning;
 
   // Eine Nacht: Hunger, Kraft, Miete, Zusammenbruch, Münzen am Morgen. Gibt zurück, was passiert ist.
   D.night = function (s) {
+    // 08.12.2026 (Wunsch „mehr Inhalt“): Tagesaufgabe „Spar heute“ wird vor der Nacht geprüft.
+    const daily = D.dailyCheck(s, { type: 'sleep', coins: s.coins });
     const d = D.sleepDelta(s);
     const place = D.sleepPlace(s);
     s.satt -= D.hungerPerNight(s);
@@ -258,9 +263,14 @@
     }
     const dog = collapsed ? 0 : D.morningCoins(s);
     s.coins += dog;
+    // 08.12.2026: Zinsen aufs Sparbuch (ab Kapitel 2), neue Kurse (ab Kapitel 3), Einnahme der eigenen Firma (ab Kapitel 3).
+    const zins = D.interest(s);
+    const news = D.stockTick(s);
+    const firma = collapsed ? 0 : D.firmaMorning(s);
+    s.coins += firma;
     s.phase = 'morgen';
     D.clamp(s);
-    return { collapsed: collapsed, lost: lost, dog: dog, d: d, place: place, rent: rent, rentMissed: rentMissed };
+    return { collapsed: collapsed, lost: lost, dog: dog, d: d, place: place, rent: rent, rentMissed: rentMissed, daily: daily, zins: zins, news: news, firma: firma };
   };
 
   // Kraft, die eine Schicht kostet. Kapitel 1 bleibt frei (dort zählt der Schlafplatz); danach kostet großes Brett mehr.
@@ -270,7 +280,9 @@
   D.vehicle = (s) => D.ALL_GOODS.filter((g) => g.fx && g.fx.weg && s.owned[g.id]).sort((a, b) => b.fx.weg - a.fx.weg)[0] || null;
 
   // Schicht geschafft (die Münzen bucht das Rätsel selbst).
-  D.shiftDone = function (s, job, stars, pay) {
+  // extra (neu 08.12.2026, darf fehlen): { elapsed: Sekunden, crosses: Zahl der Kreuze am Ende } für die Tagesaufgaben.
+  // Gibt zurück: { daily: Belohnung der Tagesaufgabe (0 = keine), find: Fundstück oder null, count: Fundstücke gesamt, album: Album gerade voll }.
+  D.shiftDone = function (s, job, stars, pay, extra) {
     s.kraft -= D.shiftKraft(s, job);
     s.shifts[job.id] = (s.shifts[job.id] || 0) + 1;
     if (D.fx(s).xp) {
@@ -283,7 +295,11 @@
     if (job.perkSatt) s.satt += job.perkSatt;
     s.phase = 'abend';
     s.board = null;
+    extra = extra || {};
+    const res = { daily: D.dailyCheck(s, { type: 'shift', stars: stars, jobId: job.id, size: job.size, elapsed: extra.elapsed, crosses: extra.crosses }) };
+    Object.assign(res, D.findAfterShift(s, job));
     D.clamp(s);
+    return res;
   };
 
   // ---------- Einkaufen ----------
@@ -626,6 +642,403 @@
       { title: 'Lichterfeld', button: 'Weiter',
         text: 'Du zündest die Kerze an und stellst das Glas neben sie. „Am Markt gibt es ein Haus“, sagst du. „Die Tür ist offen. Und wenn du lieber hier bleibst: Das Licht gehört dir.“\n\nSie sieht lange in die kleine Flamme. Dann nickt sie.\n\nAuf dem Heimweg drehst du dich einmal um. Unter der Brücke brennt ein Licht.\n\nVon der Brücke bis hierher hast du ' + s.day + ' Tage gebraucht. Das Spiel geht weiter: Arbeite, wohne, lebe, so lange du magst.' },
     ];
+  };
+
+  // =====================================================================================================
+  // 08.12.2026 – Mehr Inhalt in Kapitel 1, Geld anlegen, eigene Firma (Plan: wissen/Plan_Wirtschaft_und_Kapitel1.md)
+  // Spieler: „Level 1 gehören noch Sachen eingefügt damit es nicht zu schnell langweilig wird.“, „Später eigene Firma gründen können.“,
+  // „Investition machen können.“ Alles nur Ergänzungen: Spielstände ohne die neuen Felder laufen weiter (s.daily, s.finds, s.bank, s.firma, s.eventDay).
+  // =====================================================================================================
+
+  // Feste Zufallszahl 0 bis 1 aus beliebigen Angaben (Tag, Name …): gleiche Angaben, gleiche Zahl. Nie Math.random, damit Neuladen nichts ändert.
+  D.rnd = function () {
+    const str = Array.prototype.join.call(arguments, '|');
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+  const chOf = (s) => Math.max(1, Math.min(D.LAST_CHAPTER, s.chapter | 0 || 1));
+
+  // ---------- A1. Tagesaufgabe ----------
+  // Jeden Morgen eine kleine Aufgabe, fest aus Tag und Kapitel. Belohnung einmal je Tag; unerfüllt verfällt sie ohne Strafe.
+  // Plan nannte 6/12/25/45/70; die Simulation zeigte dann Kapitel 1 und 2 um 3 bis 5 Tage schneller (Ziel: höchstens 2), darum gesenkt (08.12.2026).
+  D.DAILY_REWARD = [2, 5, 15, 25, 40]; // Münzen je Kapitel 1 bis 5
+  D.dailyReward = (s) => D.DAILY_REWARD[chOf(s) - 1];
+  const round5 = (v) => Math.max(5, Math.round(v / 5) * 5);
+  D.openJobs = (s) => D.JOBS.filter((j) => D.jobState(s, j) === 'open');
+  // „Spar heute“: etwa zwei Tageslöhne der besten offenen Arbeit.
+  D.dailySave = (s) => round5(2 * Math.max(...D.openJobs(s).map((j) => j.pay)));
+  D.daily = function (s) {
+    if (s.daily && s.daily.day === s.day) return s.daily;
+    const ids = ['stern3', 'schnell', 'warm'];
+    const open = D.openJobs(s).sort((a, b) => b.pay - a.pay);
+    if (open.length >= 2) ids.push('arbeit');
+    ids.push('spar');
+    if (s.day >= 6) ids.push('kreuz');
+    const id = ids[Math.floor(D.rnd('tag', s.day, chOf(s)) * ids.length)];
+    const d = { day: s.day, id: id, done: false };
+    if (id === 'arbeit') d.job = open[1 + Math.floor(D.rnd('tagjob', s.day) * (open.length - 1))].id; // nie die bestbezahlte
+    if (id === 'spar') d.amount = D.dailySave(s);
+    s.daily = d;
+    return d;
+  };
+  D.dailyText = function (s) {
+    const d = D.daily(s);
+    switch (d.id) {
+      case 'stern3': return 'Eine Schicht mit drei Sternen';
+      case 'schnell': return 'Eine Schicht ohne Fehler und Tipp in unter ' + (chOf(s) <= 1 ? 3 : 5) + ' Minuten';
+      case 'warm': return 'Iss heute etwas Warmes';
+      case 'arbeit': return 'Arbeite heute als ' + (D.job(d.job) ? D.job(d.job).name : '…');
+      case 'spar': return 'Spar heute: Geh mit mindestens ' + d.amount + ' Münzen schlafen';
+      default: return 'Eine Schicht ohne ein einziges Kreuz';
+    }
+  };
+  // Aufgabe erfüllt: Münzen gutschreiben (einmal je Tag). Gibt die Belohnung zurück, sonst 0.
+  D.dailyDone = function (s) {
+    const d = D.daily(s);
+    if (d.done) return 0;
+    d.done = true;
+    const r = D.dailyReward(s);
+    s.coins += r;
+    if (s.stats) s.stats.daily = (s.stats.daily || 0) + 1;
+    return r;
+  };
+  // ev: { type: 'shift', stars, jobId, size, elapsed, crosses } | { type: 'eat', index } | { type: 'sleep', coins }
+  D.dailyCheck = function (s, ev) {
+    const d = D.daily(s);
+    if (d.done) return 0;
+    let ok = false;
+    if (ev.type === 'shift') {
+      if (d.id === 'stern3') ok = ev.stars === 3;
+      else if (d.id === 'schnell') ok = ev.stars === 3 && typeof ev.elapsed === 'number' && ev.elapsed < (ev.size <= 6 ? 180 : 300);
+      else if (d.id === 'arbeit') ok = ev.jobId === d.job;
+      else if (d.id === 'kreuz') ok = ev.crosses === 0;
+    } else if (ev.type === 'eat') ok = d.id === 'warm' && ev.index >= 1;
+    else if (ev.type === 'sleep') ok = d.id === 'spar' && ev.coins >= d.amount;
+    return ok ? D.dailyDone(s) : 0;
+  };
+
+  // ---------- A2. Kleine Erlebnisse in Kapitel 1 ----------
+  // Gleiche Form wie D.EVENTS. Wirkungen klein (±2 bis ±10).
+  D.SMALL_EVENTS = [
+    {
+      id: 's_flohmarkt', title: 'Flohmarkt am Fluss', cond: (s) => !s.flags.thermos,
+      text: 'Am Flussweg breitet jemand Decken aus: alte Teller, Bücher, eine Thermoskanne mit Beule. „Acht Münzen“, sagt die Frau dahinter. „Die hält Suppe stundenlang warm.“',
+      options: [
+        { label: 'Die Thermoskanne kaufen (8 Münzen)', need: (s) => s.coins >= 8, needText: 'dir fehlen Münzen', run: (s) => { s.coins -= 8; s.flags.thermos = true; },
+          result: 'Sie ist verbeult, aber dicht. Abends füllst du sie mit heißem Wasser und trinkst nachts davon. Satt sinkt nachts um 3 weniger.' },
+        { label: 'Nur ein bisschen stöbern', run: () => {},
+          result: 'Du hältst ein altes Buch in der Hand, legst es wieder hin und gehst weiter. Aber schön war es.' },
+      ],
+    },
+    {
+      id: 's_tourist', title: 'Wohin geht’s zum Dom?',
+      text: 'Ein Mann mit einem großen Rucksack hält dir einen zerknitterten Stadtplan hin. „Entschuldigung, wo ist der Dom?“ Er sieht ziemlich verloren aus.',
+      options: [
+        { label: 'Den Weg erklären', run: (s) => { s.coins += 3; },
+          result: 'Du zeichnest ihm den Weg in die Luft. Er bedankt sich dreimal und drückt dir 3 Münzen in die Hand.' },
+        { label: 'Ein Stück mitgehen', run: (s) => { s.kraft += 2; },
+          result: 'Ihr geht am Fluss entlang. Er erzählt von seiner Heimat, du von den besten Bänken der Stadt. Die frische Luft tut gut: Kraft +2.' },
+      ],
+    },
+    {
+      id: 's_strassenfest', title: 'Straßenfest',
+      text: 'Auf dem Marktplatz stehen Girlanden und lange Tische. „Heute gibt es Gratissuppe für alle!“, ruft jemand durch ein Megafon. Eine Schlange hat sich schon gebildet.',
+      options: [
+        { label: 'Anstellen und eine Schüssel holen', run: (s) => { s.satt += 20; },
+          result: 'Kürbissuppe mit Brot, heiß und dick. Du isst im Stehen und hörst der Blasmusik zu. Satt +20.' },
+        { label: 'Anderen den Vortritt lassen und nur zuhören', run: (s) => { s.kraft += 4; },
+          result: 'Du lehnst dich an einen Laternenpfahl und hörst der Musik zu, bis die Tuba einmal danebenliegt. Du musst lachen. Kraft +4.' },
+      ],
+    },
+    {
+      id: 's_pfand', title: 'Der Pfandautomat streikt',
+      text: 'Am Supermarkt hängt ein Zettel am Pfandautomaten: „Außer Betrieb“. Hinter dir wächst die Schlange, und dein Sack klappert.',
+      options: [
+        { label: 'Zum Automaten am anderen Markt laufen (Kraft −5)', run: (s) => { s.kraft -= 5; },
+          result: 'Der Weg ist lang, aber der andere Automat spuckt brav Bons aus. Heute gibt es den vollen Lohn für die Flaschen.' },
+        { label: 'Die Flaschen heute für halben Lohn beim Kioskmann lassen', run: (s) => { s.flags.pfandDay = s.day; },
+          result: 'Der Kioskmann nimmt alles, rechnet aber nur die Hälfte. „Ich muss auch sehen, wo ich bleibe“, sagt er. Heute bringen Flaschen nur den halben Lohn.' },
+      ],
+    },
+    {
+      id: 's_lied', title: 'Pavel übt ein neues Lied', cond: (s) => s.day >= 7,
+      text: 'Pavel sitzt auf seiner Kiste am Markt und zupft immer wieder dieselben vier Töne. „Das Lied will noch nicht“, murmelt er. „Hör mal zu und sag, wie es klingt.“',
+      options: [
+        { label: 'Zuhören und ehrlich sagen, wie es klingt', run: (s) => { s.kraft += 5; },
+          result: 'Beim dritten Mal sitzt der Übergang. Pavel grinst, und du gehst mit der Melodie im Kopf nach Hause. Kraft +5.' },
+        { label: 'Leise mitsummen', run: (s) => { s.kraft += 5; },
+          result: 'Erst summst du schief, dann richtig. Pavel nickt im Takt. Es fühlt sich an wie Dazugehören. Kraft +5.' },
+      ],
+    },
+    {
+      id: 's_schuh', title: 'Knick bringt einen Schuh', cond: (s) => s.flags.hund,
+      text: 'Knick kommt aus den Büschen am Fluss, stolz wie ein König. Im Maul trägt er einen einzelnen braunen Schuh. Ein guter Schuh, kaum abgelaufen. Irgendwer vermisst ihn bestimmt.',
+      options: [
+        { label: 'Den Besitzer suchen', run: (s) => { s.coins += 5; },
+          result: 'Eine Frau am Kiosk erkennt den Schuh sofort: ihr Sohn hat ihn beim Angeln verloren. Sie schenkt dir 5 Münzen. Du fühlst dich den ganzen Tag ein bisschen größer, und Knick auch.' },
+        { label: 'Den Schuh behalten', run: () => {},
+          result: 'Ein einzelner Schuh nützt dir wenig. Du stellst ihn unter die Brücke. Knick sieht dich lange an, als wüsste er, dass das nicht ganz richtig war.' },
+      ],
+    },
+    {
+      id: 's_regenbogen', title: 'Regenbogen über dem Fluss',
+      text: 'Nach einem kurzen Schauer reißt der Himmel auf. Über dem Fluss steht ein Regenbogen, ganz deutlich, mit beiden Enden im Wasser. Ein paar Leute bleiben stehen.',
+      options: [
+        { label: 'Stehen bleiben und schauen', run: (s) => { s.kraft += 3; },
+          result: 'Du siehst zu, bis die Farben blasser werden. Es kostet nichts und tut trotzdem gut. Kraft +3.' },
+        { label: 'Schnell weiter, die Pfandflaschen warten', run: (s) => { s.coins += 2; },
+          result: 'Im Gras hinter der Brücke liegen zwei Flaschen, die der Regen freigespült hat. +2 Münzen.' },
+      ],
+    },
+    {
+      id: 's_enten', title: 'Enten am Ufer',
+      text: 'Zwei Kinder stehen am Wasser und füttern Enten, mit Brötchen, die eigentlich für sie gedacht waren. Eine Ente hat keinen Anteil bekommen und sieht dich an.',
+      options: [
+        { label: 'Dein Brötchen mit den Kindern teilen (Satt −5)', run: (s) => { s.satt = Math.max(5, s.satt - 5); s.kraft += 6; },
+          result: 'Die Kinder lachen und zeigen dir, wie man die Brocken wirft. Ihr nennt die Ente „Herr Müller“. Kraft +6.' },
+        { label: 'Das Brötchen selbst essen', run: (s) => { s.satt += 5; },
+          result: 'Du isst es langsam auf. Die Ente sieht zu, wie du kaust. Satt +5.' },
+      ],
+    },
+    {
+      id: 's_zeitung', title: 'Eine liegengelassene Zeitung',
+      text: 'Auf einer Bank liegt eine Zeitung von heute, kaum benutzt. Auf der letzten Seite steht eine kleine Anzeige: „Kleine Hilfsdienste gesucht, bar auf die Hand.“',
+      options: [
+        { label: 'Hingehen und fragen', run: (s) => { s.coins += 4; s.kraft -= 2; },
+          result: 'Du trägst zwei Kisten in einen Keller. Der Mann drückt dir 4 Münzen in die Hand. Kraft −2, aber der Tag fängt gut an.' },
+        { label: 'Die Zeitung als Unterlage für die Nacht mitnehmen', run: (s) => { s.kraft += 2; },
+          result: 'Zwischen Karton und Boden hält das Papier erstaunlich warm. Kraft +2.' },
+      ],
+    },
+  ];
+  // Ein kleines Erlebnis an einem Morgen: nur Kapitel 1, ab Tag 2, mit 40 % Wahrscheinlichkeit (fest aus dem Tag), nur eines je Tag.
+  // s.eventDay = Tag, an dem schon ein Erlebnis beantwortet wurde (setzt D.pick).
+  D.smallEvent = function (s) {
+    if ((s.chapter || 1) !== 1 || s.day < 2 || s.eventDay === s.day) return null;
+    if (D.rnd('klein', s.day) >= 0.4) return null;
+    const list = D.SMALL_EVENTS.filter((ev) => !s.seen[ev.id] && (!ev.cond || ev.cond(s)));
+    if (!list.length) return null;
+    return list[Math.floor(D.rnd('klein2', s.day) * list.length)];
+  };
+  // Eine Antwort auswählen und merken (für Anzeige und Simulation gleich).
+  D.pick = function (s, ev, o) {
+    o.run(s);
+    s.seen[ev.id] = true;
+    s.eventDay = s.day;
+  };
+  // Was am Morgen als Erstes kommt: Geschichte, dann Firmen-Erlebnis, dann kleines Erlebnis.
+  D.morningEvent = (s) => D.dueEvent(s) || D.firmEvent(s) || D.smallEvent(s);
+
+  // ---------- A3. Fundstücke am Fluss (Sammelalbum, Kapitel 1) ----------
+  // Bilder img/iso/fund_<id>.webp; fehlt eins, zeigt das Spiel einen farbigen Kreis mit dem Anfangsbuchstaben (letter, color).
+  D.FINDS = [
+    { id: 'murmel', name: 'Glasmurmel', letter: 'G', color: '#6aa9d6', text: 'Blau mit einem weißen Wirbel, wie ein kleiner Planet.' },
+    { id: 'schluessel', name: 'Alter Messingschlüssel', letter: 'S', color: '#c9a23a', text: 'Wozu er wohl einmal gepasst hat?' },
+    { id: 'muenze', name: 'Alte Münze', letter: 'M', color: '#b9b3a0', text: 'So eine gibt es schon lange nicht mehr.' },
+    { id: 'muschel', name: 'Flussmuschel', letter: 'F', color: '#e7b9a4', text: 'Hält man sie ans Ohr, rauscht der Fluss.' },
+    { id: 'soldat', name: 'Zinnsoldat', letter: 'Z', color: '#6f8f4f', text: 'Klein, grün und ziemlich tapfer.' },
+    { id: 'postkarte', name: 'Alte Postkarte', letter: 'P', color: '#d98d7a', text: 'Eine Stadt am Meer. Die Schrift ist verblasst.' },
+  ];
+  D.ALBUM_BONUS = 25; // Plan: 40; gesenkt wegen Simulation (Kapitel 1 sonst zu schnell)
+  D.findCount = (s) => D.FINDS.filter((f) => s.finds && s.finds[f.id]).length;
+  // Nach einer geschafften Schicht in Kapitel 1: Chance auf das nächste fehlende Fundstück (25 %, bei Flaschen sammeln 50 %), fest aus Tag und Arbeit.
+  D.findAfterShift = function (s, job) {
+    if ((s.chapter || 1) !== 1) return {};
+    if (D.rnd('fund', s.day, job.id) >= (job.id === 'flaschen' ? 0.5 : 0.25)) return {};
+    s.finds = s.finds || {};
+    const f = D.FINDS.find((x) => !s.finds[x.id]);
+    if (!f) return {};
+    s.finds[f.id] = true;
+    const count = D.findCount(s);
+    let album = false;
+    if (count === D.FINDS.length && !s.flags.album) { s.flags.album = true; s.coins += D.ALBUM_BONUS; album = true; }
+    return { find: f, count: count, album: album };
+  };
+
+  // ---------- B. Geld anlegen ----------
+  D.bank = function (s) {
+    const b = s.bank = s.bank || {};
+    if (typeof b.spar !== 'number') b.spar = 0;
+    if (typeof b.zinsen !== 'number') b.zinsen = 0;
+    b.anteile = b.anteile || {}; b.kurse = b.kurse || {}; b.hist = b.hist || {};
+    if (typeof b.news !== 'string') b.news = '';
+    return b;
+  };
+  D.canBank = (s) => (s.chapter || 1) >= 2;     // Sparbuch ab Kapitel 2
+  D.canShares = (s) => (s.chapter || 1) >= 3;   // Anteile ab Kapitel 3
+  D.SPAR_KEEP = 20;                             // „alles einzahlen“ lässt so viele Münzen in der Tasche
+  D.deposit = function (s, amount) {
+    const b = D.bank(s);
+    const a = Math.max(0, Math.min(Math.floor(amount), s.coins));
+    s.coins -= a; b.spar += a;
+    return a;
+  };
+  D.depositAll = (s) => D.deposit(s, s.coins - D.SPAR_KEEP);
+  D.withdraw = function (s, amount) {
+    const b = D.bank(s);
+    const a = Math.max(0, Math.min(Math.floor(amount), b.spar));
+    s.coins += a; b.spar -= a;
+    return a;
+  };
+  // Zins jede Nacht: 1 % (abgerundet, ab 50 Münzen mindestens 1). Das Sparbuch geht beim Zusammenbruch nicht verloren.
+  D.interest = function (s) {
+    if (!D.canBank(s)) return 0;
+    const b = D.bank(s);
+    let i = Math.floor(b.spar * 0.01);
+    if (b.spar >= 50) i = Math.max(1, i);
+    b.spar += i;
+    b.zinsen = i;
+    return i;
+  };
+  // Anteile an drei Läden. lo/hi: Spanne der Kursänderung je Nacht in Prozent.
+  D.SHARES = [
+    { id: 'baeckerei', name: 'Bäckerei Adler', start: 50, lo: -1, hi: 2, text: 'Ruhig: der Kurs ändert sich nachts nur wenig.' },
+    { id: 'cafe', name: 'Café am Markt', start: 80, lo: -4, hi: 5, text: 'Mittel: mal ein bisschen mehr, mal weniger.' },
+    { id: 'werkstatt', name: 'Fahrradwerkstatt', start: 40, lo: -9, hi: 10, text: 'Wild: kann stark steigen und stark fallen.' },
+  ];
+  D.SHARE_FEE = 0.02;
+  D.SHARE_FLOOR = 0.3;   // Kurs nie unter 30 % vom Startpreis
+  D.NEWS = [
+    { id: 'cafe', pct: 15, text: 'Das Café hat einen neuen Koch: Kurs +15 %' },
+    { id: 'werkstatt', pct: -30, text: 'In der Werkstatt hat es gebrannt: Kurs −30 %' },
+    { id: 'baeckerei', pct: 10, text: 'Frau Adler hat einen zweiten Laden eröffnet: Kurs +10 %' },
+    { id: 'cafe', pct: -10, text: 'Im Café ist der große Ofen kaputt: Kurs −10 %' },
+    { id: 'werkstatt', pct: 20, text: 'Die Werkstatt hat einen Auftrag der Stadt bekommen: Kurs +20 %' },
+    { id: 'baeckerei', pct: -6, text: 'Mehl wird teurer: Kurs −6 %' },
+  ];
+  D.share = (id) => byId(D.SHARES, id);
+  // Kurs, mit dem gehandelt wird (ganze Münzen, mindestens 1).
+  D.kurs = (s, id) => { const k = D.bank(s).kurse[id]; return Math.max(1, Math.round(typeof k === 'number' ? k : D.share(id).start)); };
+  // Verlauf der letzten Tage (für die Strichlinie) und Veränderung seit gestern in Prozent.
+  D.kursHist = (s, id) => { const h = D.bank(s).hist[id]; return h && h.length ? h : [D.share(id).start]; };
+  D.kursChange = (s, id) => { const h = D.kursHist(s, id); return h.length < 2 ? 0 : (h[h.length - 1] / h[h.length - 2] - 1) * 100; };
+  // Jede Nacht neue Kurse (ab Kapitel 3). Gibt eine Nachricht zurück oder null.
+  D.stockTick = function (s) {
+    if (!D.canShares(s)) return null;
+    const b = D.bank(s);
+    let news = null;
+    if (D.rnd('news', s.day) < 1 / 14) news = D.NEWS[Math.floor(D.rnd('news2', s.day) * D.NEWS.length)];
+    D.SHARES.forEach((sh) => {
+      const prev = typeof b.kurse[sh.id] === 'number' ? b.kurse[sh.id] : sh.start;
+      if (!b.hist[sh.id] || !b.hist[sh.id].length) b.hist[sh.id] = [prev];
+      let pct = sh.lo + (sh.hi - sh.lo) * D.rnd('kurs', s.day, sh.id);
+      if (news && news.id === sh.id) pct += news.pct;
+      const k = Math.round(Math.max(sh.start * D.SHARE_FLOOR, prev * (1 + pct / 100)) * 100) / 100;
+      b.kurse[sh.id] = k;
+      b.hist[sh.id].push(k);
+      if (b.hist[sh.id].length > 10) b.hist[sh.id].shift();
+    });
+    if (news) { b.news = news.text; b.newsDay = s.day; }
+    return news ? news.text : null;
+  };
+  D.sharesOwned = (s, id) => D.bank(s).anteile[id] || 0;
+  // Kaufen: n ganze Anteile zum Kurs. Gibt die Kosten zurück oder null.
+  D.buyShare = function (s, id, n) {
+    n = n || 1;
+    if (!D.canShares(s) || !D.share(id)) return null;
+    const cost = D.kurs(s, id) * n;
+    if (s.coins < cost) return null;
+    s.coins -= cost;
+    const b = D.bank(s);
+    b.anteile[id] = (b.anteile[id] || 0) + n;
+    return cost;
+  };
+  // Verkaufen: Gebühr 2 % (abgerundet, mindestens 1). Gibt { gross, fee } zurück oder null.
+  D.sellShare = function (s, id, n) {
+    n = n || 1;
+    if (!D.canShares(s) || D.sharesOwned(s, id) < n) return null;
+    const gross = D.kurs(s, id) * n;
+    const fee = Math.max(1, Math.floor(gross * D.SHARE_FEE));
+    s.coins += gross - fee;
+    D.bank(s).anteile[id] -= n;
+    return { gross: gross, fee: fee };
+  };
+  D.sharesValue = (s) => D.SHARES.reduce((sum, sh) => sum + D.sharesOwned(s, sh.id) * D.kurs(s, sh.id), 0);
+
+  // ---------- C. Eigene Firma ----------
+  // jobs: Arbeiten, zu denen die Art passt (+20 % Einnahme, wenn man diese Arbeit am meisten gemacht hat).
+  D.FIRMEN = [
+    { id: 'imbiss', name: 'Imbisswagen', text: 'Ein gelber Wagen mit Klappe, Suppentopf und Markise. Passt zur Arbeit in der Küche.', jobs: ['kueche', 'koch', 'kuechenleitung', 'lokal'] },
+    { id: 'maler', name: 'Malerbetrieb', text: 'Eine kleine Werkstatt mit Leiter und Farbeimern. Passt zum Handwerk.', jobs: ['maler', 'handwerk', 'meister', 'betrieb'] },
+    { id: 'musik', name: 'Musikcafé', text: 'Ein kleines Café mit Bühne, warmen Lampen und einem Klavier. Passt zur Musik.', jobs: ['musik', 'cafe', 'konzert', 'band', 'tournee'], flag: 'musik', flagText: 'Dafür musst du Gitarre spielen können' },
+  ];
+  D.FIRMA_FOUND = 700;
+  // Stufe 1 = Gründung. cost: was Stufe n kostet; inc: Einnahme je Morgen.
+  D.FIRMA_LEVELS = [{ cost: 700, inc: 20 }, { cost: 600, inc: 50 }, { cost: 1400, inc: 90 }, { cost: 2800, inc: 140 }] // Plan: 25/55/95/150; gesenkt wegen Simulation;
+  D.FIRMA_BONUS = 0.2;
+  D.canFirma = (s) => (s.chapter || 1) >= 3;
+  D.firmaArt = (s) => (s.firma ? byId(D.FIRMEN, s.firma.id) : null);
+  // Passt die Art zu der Arbeit, die man am meisten gemacht hat? („Du kennst dich aus: +20 %“)
+  D.firmaKnows = function (s) {
+    const art = D.firmaArt(s);
+    if (!art) return false;
+    let best = null, most = 0;
+    Object.keys(s.shifts || {}).forEach((id) => { if (s.shifts[id] > most) { most = s.shifts[id]; best = id; } });
+    return !!best && art.jobs.indexOf(best) >= 0;
+  };
+  D.firmaIncome = function (s) {
+    if (!s.firma) return 0;
+    const lv = Math.max(1, Math.min(D.FIRMA_LEVELS.length, s.firma.level | 0));
+    return Math.round(D.FIRMA_LEVELS[lv - 1].inc * (D.firmaKnows(s) ? 1 + D.FIRMA_BONUS : 1));
+  };
+  // Gründen: einmal wählen, später nicht wechseln. Gibt true zurück, wenn es geklappt hat.
+  D.foundFirma = function (s, id) {
+    const art = byId(D.FIRMEN, id);
+    if (!art || s.firma || !D.canFirma(s) || s.coins < D.FIRMA_FOUND) return false;
+    if (art.flag && !s.flags[art.flag]) return false;
+    s.coins -= D.FIRMA_FOUND;
+    s.firma = { id: id, level: 1, since: s.day, ev: 0, once: 0 };
+    return true;
+  };
+  D.firmaNext = (s) => (s.firma && s.firma.level < D.FIRMA_LEVELS.length ? D.FIRMA_LEVELS[s.firma.level] : null);
+  D.upgradeFirma = function (s) {
+    const next = D.firmaNext(s);
+    if (!next || s.coins < next.cost) return false;
+    s.coins -= next.cost;
+    s.firma.level++;
+    return true;
+  };
+  // Einnahme am Morgen (in D.night): Stufeneinnahme plus einmalige Wirkung eines Firmen-Erlebnisses (s.firma.once, kann auch negativ sein).
+  D.firmaMorning = function (s) {
+    if (!s.firma) return 0;
+    const total = Math.max(0, D.firmaIncome(s) + (s.firma.once || 0));
+    s.firma.once = 0;
+    return total;
+  };
+  // Etwa alle 10 Tage ein Erlebnis mit Entscheidung (fest aus dem Tag): erst Großauftrag, dann Lieferant, abwechselnd.
+  D.firmEvent = function (s) {
+    const f = s.firma;
+    if (!f || s.eventDay === s.day || Math.floor((s.day - f.since) / 10) <= (f.ev || 0)) return null;
+    const art = D.firmaArt(s);
+    const inc = D.firmaIncome(s);
+    const done = () => { f.ev = (f.ev || 0) + 1; };
+    if ((f.ev || 0) % 2 === 0) {
+      const what = f.id === 'imbiss' ? 'Die Stadt feiert ein Fest und fragt, ob dein Imbisswagen den ganzen Tag Essen verkauft.'
+        : f.id === 'maler' ? 'Ein Hotel will alle Flure auf einmal streichen lassen, und zwar schnell.'
+        : 'Eine Hochzeitsgesellschaft sucht Musik für einen ganzen Abend.';
+      return {
+        id: 'firma_' + (f.ev || 0) + '_gross', title: 'Ein Großauftrag',
+        text: what + ' Das wäre das Dreifache von einem normalen Tag, aber auch viel Arbeit für dich allein.',
+        options: [
+          { label: 'Annehmen (Kraft −15)', run: (st) => { st.kraft -= 15; f.once = (f.once || 0) + 2 * inc; done(); },
+            result: 'Es wird ein langer Tag. Am Abend bist du müde und stolz. Morgen früh kommt das Dreifache der normalen Einnahme.' },
+          { label: 'Höflich ablehnen', run: () => { done(); },
+            result: '„Ein andermal gern“, sagst du. Du schläfst gut, und dein ' + art.name + ' bleibt so, wie du ihn magst.' },
+        ],
+      };
+    }
+    return {
+      id: 'firma_' + (f.ev || 0) + '_lieferant', title: 'Der Lieferant ist zu spät',
+      text: 'Der Lieferant ruft an: Er steckt im Stau, und ohne seine Ware kann dein ' + art.name + ' morgen nicht richtig öffnen.',
+      options: [
+        { label: 'Selbst losfahren und abholen (Kraft −8)', run: (st) => { st.kraft -= 8; done(); },
+          result: 'Du fährst quer durch die Stadt, packst Kisten ein und bist rechtzeitig zurück. Der Laden läuft, als wäre nichts gewesen.' },
+        { label: 'Warten (morgen fällt die Einnahme aus)', run: () => { f.once = (f.once || 0) - inc; done(); },
+          result: 'Du wartest. Die Ware kommt erst am Abend. Morgen früh bleibt die Kasse leer, danach läuft alles wieder.' },
+      ],
+    };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = D;

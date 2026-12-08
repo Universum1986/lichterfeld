@@ -44,8 +44,10 @@
   let msgTimer = 0;
 
   const dotsOn = () => !!(save.owned && save.owned.punkte && save.autoMarks);
-  // Kapitel 2 seit 08.12.2026 auf Stufe 1 (Spieler: „Level 2 ist zu schwer es soll einfacher sein.“).
-  const PUZZLE_LEVEL = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 3 };
+  // Kapitel 2 (08.12.2026): mit Stufe 2 „zu schwer“, mit Stufe 1 „Jetzt ist Level 2 zu einfach.“ Darum Zwischenstufe:
+  // Stufe 2, aber nur 1 bis 2 Schritte, die Stufe 2 brauchen (vorher meist 2 bis 6). ml = Kennung fürs gespeicherte Brett.
+  const PUZZLE_OPTS = { 1: { maxLevel: 1 }, 2: { maxLevel: 2, minL2: 1, maxL2: 2 }, 3: { maxLevel: 2 }, 4: { maxLevel: 3 }, 5: { maxLevel: 3 } };
+  const ML = { 1: 1, 2: '2m', 3: 2, 4: 3, 5: 3 };
   const GEN_VERSION = 2;
 
   LF.startShift = function (jobId) {
@@ -63,8 +65,8 @@
     // Schwierigkeit je Kapitel (Spieler 07.12.2026 bei Level 1 Tag 5: „noch viel zu schwer … viel einfacher“):
     // Stufen aus LichtGen.rate – Kapitel 1 nur „hier ist nur noch ein Feld frei“, später langsam mehr Denken.
     const ch = Math.max(1, Math.min(5, save.chapter || 1));
-    const maxLevel = PUZZLE_LEVEL[ch];
-    puzzle = Gen.generate(n, seed, { maxLevel: maxLevel });
+    const maxLevel = ML[ch];
+    puzzle = Gen.generate(n, seed, PUZZLE_OPTS[ch]);
     puzzle.seed = seed;
     // Ältere Spielstände hatten ein anderes (schwereres) Rätsel zum selben Startwert: dann leer beginnen.
     // ml = Schwierigkeit, mit der das gespeicherte Brett entstand (ältere Stände ohne ml: Kapitel 2 hatte Stufe 2).
@@ -266,6 +268,9 @@
   function showCoach() {
     clearTimeout(msgTimer);
     const step = save.coach || 0;
+    // Wer die Anleitung kennt, bekommt ein größeres Brett ohne Regel-Kärtchen (Spieler 08.12.2026:
+    // „Das Spielfeld noch größer. Es soll sehr nahe an den spielrand sein.“; Regeln bleiben unter „?“).
+    $('play').classList.toggle('kenner', step >= COACH_DONE);
     const html = won || step >= COACH_DONE ? '' : coachText(step);
     els.msg.classList.toggle('coach', !!html);
     els.msg.innerHTML = html;
@@ -287,7 +292,7 @@
   // ---------- Züge ----------
   function storeBoard() {
     if (won) return;
-    save.board = { job: job.id, seed: puzzle.seed, gv: GEN_VERSION, ml: PUZZLE_LEVEL[Math.max(1, Math.min(5, save.chapter || 1))], cells: cells.slice(), elapsed: elapsed, hints: hints, mistake: mistake, lives: lives, wrong: Array.from(wrong) };
+    save.board = { job: job.id, seed: puzzle.seed, gv: GEN_VERSION, ml: ML[Math.max(1, Math.min(5, save.chapter || 1))], cells: cells.slice(), elapsed: elapsed, hints: hints, mistake: mistake, lives: lives, wrong: Array.from(wrong) };
     LF.persist();
   }
 
@@ -462,7 +467,10 @@
       if (!done[g] && (target === -1 || free[g] < free[target])) target = g;
     }
     if (target === -1) return;
-    const i = target * n + sol[target]; // Farbfeld g gehört zum Licht der Zeile g
+    // 08.12.2026 behoben: `sol` gab es nicht (Tipp brach hier ab). Das Licht des Farbfelds steht in der Lösung auf dem Feld dieses Farbfelds.
+    let i = -1;
+    for (let k = 0; k < cells.length; k++) if (isSol(k) && puzzle.regions[k] === target) i = k;
+    if (i < 0) return;
     const prev = cells[i];
     cells[i] = LIGHT;
     LF.sound('light');
@@ -484,7 +492,8 @@
     const levelBefore = LF.jobLevel(j);
     const kraftCost = LF.shiftKraft(j);
     save.coins += pay;
-    LF.shiftDone(j, stars, pay);
+    // 08.12.2026 (Wunsch „mehr Inhalt“): Tagesaufgabe und Fundstück prüfen; Kreuze am Ende zählen für „ohne ein einziges Kreuz“.
+    const extra = LF.shiftDone(j, stars, pay, { elapsed: elapsed, crosses: cells.filter((c) => c === MARK).length }) || {};
 
     board.classList.add("won");
     els.undo.disabled = els.hint.disabled = els.reset.disabled = true;
@@ -506,6 +515,14 @@
     $("winGoal").textContent = lvl > levelBefore
       ? "Mehr Erfahrung: Diese Arbeit bringt ab jetzt 10 % mehr."
       : "Der Tag ist vorbei. Zeit, etwas zu essen.";
+    if (extra.daily) $("winGoal").textContent += "\nTagesaufgabe geschafft: +" + extra.daily;
+    if (extra.find) {
+      $("winGoal").textContent += "\nGefunden: " + extra.find.name + " (" + extra.count + " von 6)";
+      if (extra.album) {
+        $("winGoal").textContent += "\nAlbum voll! +" + LF.data.ALBUM_BONUS + " Münzen";
+        LF.pendingStory = { title: "Das Album ist voll", text: "Du legst die sechs Fundstücke nebeneinander auf den Karton: Murmel, Schlüssel, Münze, Muschel, Zinnsoldat, Postkarte. Pavel pfeift durch die Zähne. „Da kenne ich jemanden am Markt, der sammelt so was. Der freut sich.“\n\nDer Sammler legt dir " + LF.data.ALBUM_BONUS + " Münzen hin und lässt dich alles behalten." };
+      }
+    }
 
     LF.showCoins(before);
     setTimeout(() => {

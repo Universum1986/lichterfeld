@@ -425,6 +425,13 @@
    „Generell soll es Spaß machen, wen man ein X markiert … und wenn man es richtig errät.“ – Kreuz springt mit Ring,
    richtiges Licht strahlt mit Funken. */
 #play .board { width: min(100%, 100svh - 350px); }
+/* Noch größer (Spieler 08.12.2026: „Das Spielfeld noch größer. Es soll sehr nahe an den spielrand sein.“):
+   Brett reicht bis 4 px an den Bildschirmrand (Bildschirm hat 14 px Innenabstand), dünnerer Rahmen, engere Abstände.
+   Kennt man die Anleitung, fallen die Regel-Kärtchen weg (Regeln unter „?“). Auf 390 × 664 dann 382 px statt 314. */
+#play { gap: 6px; }
+#play .board { margin-inline: 0; align-self: center; padding: 5px; width: min(calc(100% + 20px), 100svh - 350px + 64px); }
+#play.kenner .rule-bar { display: none; }
+#play.kenner .board { width: min(calc(100% + 20px), 100svh - 282px); }
 #play:has(.message.coach) .board { width: min(100%, 100svh - 390px); min-width: 230px; }
 #play .tile { filter: saturate(1.12) brightness(var(--fade, 1)); }
 #play[data-stufe="1"] .tile { filter: saturate(1.08) brightness(var(--fade, 1)); }

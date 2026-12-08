@@ -38,12 +38,17 @@
     <p class="mood" id="mood" aria-live="polite"></p>
 
     <div class="goal" id="goal"></div>
+    <div class="daily" id="dailyCard"></div>
+    <div class="finds" id="findsCard" hidden></div>
 
     <h3 class="row-title">Essen</h3>
     <div class="shop" id="foodRow"></div>
 
     <h3 class="row-title" id="goodsTitle">Vorankommen</h3>
     <div class="shop" id="goodsRow"></div>
+
+    <h3 class="row-title" id="moneyTitle" hidden>Geld und Firma</h3>
+    <div class="shop" id="moneyRow" hidden></div>
 
     <div class="play-wrap">
       <button class="play" id="mainBtn"><span id="mainTitle">Arbeiten gehen</span><small id="mainSub"></small></button>
@@ -146,6 +151,18 @@
     <div class="win-coins" id="winCoins"><i class="coin"></i><span id="winAmount">+0</span></div>
     <p class="win-goal" id="winGoal"></p>
     <button class="primary" id="winPrimary">Feierabend</button>
+  </dialog>
+
+  <dialog id="bankDialog">
+    <h2>Bank</h2>
+    <div id="bankBody"></div>
+    <button class="ghost" id="bankClose">Schließen</button>
+  </dialog>
+
+  <dialog id="firmaDialog">
+    <h2>Eigene Firma</h2>
+    <div id="firmaBody"></div>
+    <button class="ghost" id="firmaClose">Schließen</button>
   </dialog>
 
   <dialog id="buyDialog">

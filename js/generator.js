@@ -171,6 +171,7 @@
     const done = new Array(3 * n).fill(false);
     let placed = 0;
     let level = 1;
+    rate.l2 = 0; // Zahl der Schritte, die Stufe 2 brauchen (für die Zwischenstufe in generate)
     const touches = (a, b) => {
       const ra = Math.floor(a / n), ca = a % n, rb = Math.floor(b / n), cb = b % n;
       return ra === rb || ca === cb || reg[a] === reg[b] || (Math.abs(ra - rb) <= 1 && Math.abs(ca - cb) <= 1);
@@ -201,7 +202,7 @@
           for (const j of units[v]) if (cand[j] && !f.includes(j)) { cand[j] = false; step = true; }
         }
       }
-      if (step) { level = Math.max(level, 2); continue; }
+      if (step) { level = Math.max(level, 2); rate.l2++; continue; }
       // Stufe 3: ein Licht auf Feld i würde eine Einheit ganz zusperren → i bleibt dunkel.
       for (let i = 0; i < N && !step; i++) {
         if (!cand[i]) continue;
@@ -217,6 +218,9 @@
   }
 
   // opts.maxLevel: höchste erlaubte Stufe aus rate(); gibt es keine, nimmt er das leichteste gefundene.
+  // Zwischenstufe (08.12.2026, Kapitel 2 war mit Stufe 2 zu schwer und mit Stufe 1 zu leicht):
+  // opts.minL2 = so viele Stufe-2-Schritte soll das Rätsel mindestens haben, opts.maxL2 = höchstens.
+  // Rätsel außerhalb dieser Spanne bleiben nur Notlösung.
   function generate(n, seed, opts) {
     const maxLevel = (opts && opts.maxLevel) || 4;
     let best = null;
@@ -233,6 +237,13 @@
         const sols = solve(n, reg, 2);
         if (sols.length === 1) {
           const lv = maxLevel < 4 ? rate(n, reg) : 0;
+          const l2 = lv === 2 ? rate.l2 : 0;
+          const off = opts && opts.maxL2 != null && lv <= maxLevel ? Math.max(0, l2 - opts.maxL2) + Math.max(0, (opts.minL2 || 0) - l2) : 0;
+          if (off > 0 && lv <= maxLevel) {
+            const score = 300 * off + quality(n, reg);
+            if (score < bestScore) { bestScore = score; best = { n: n, regions: reg.slice(), solution: sol }; }
+            break;
+          }
           if (lv > maxLevel) {
             // Zu schwer: nur als Notlösung merken (je Stufe darüber deutlich schlechter).
             const score = 1000 * (lv - maxLevel) + quality(n, reg);

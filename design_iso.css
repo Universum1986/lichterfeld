@@ -270,3 +270,57 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 /* Lagerbild so breit wie die Knöpfe (Spieler 07.12.2026: „Das Bild breiter machen so breit wie die Buttons unten“).
    Vorher war es auf 52 % der Bildschirmhöhe begrenzt und dadurch schmaler; die Seite scrollt ja jetzt. */
 .scene.bridge { max-width: none; }
+
+/* ---------- 08.12.2026: Tagesaufgabe, Fundstücke, Bank, Firma (Plan_Wirtschaft_und_Kapitel1.md) ---------- */
+#dailyCard[hidden], #findsCard[hidden], #moneyTitle[hidden], #moneyRow[hidden] { display: none; }
+.daily, .finds {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  background: var(--cream); border: var(--edge); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+  text-align: left;
+}
+.daily-mark { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--cream-3); border: 2px solid var(--ink); font-size: 18px; font-weight: 900; color: var(--gold-text); }
+.daily-mark.done { background: var(--leaf); color: #fff; }
+.daily.done { background: #eef5dc; }
+.daily-body, .finds-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.daily-body b, .finds-title b { font-family: var(--round); font-size: 15px; color: var(--text); }
+.daily-body small, .finds-title small { font-size: 12.5px; color: var(--muted); }
+.finds { flex-wrap: wrap; justify-content: space-between; }
+.finds-row { display: flex; gap: 6px; }
+.slot { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ink); background: var(--cream-3); color: var(--faint); font: 800 16px var(--round); padding: 0; }
+.slot.on { background: var(--c, var(--gold)); color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.slot.has-img { background: var(--cream); }
+.slot.has-img b { visibility: hidden; }
+.firm-thumb { font-size: 28px; }
+/* Bank und Firma */
+#bankDialog, #firmaDialog { text-align: left; max-height: 92dvh; overflow-y: auto; }
+#bankDialog h2, #firmaDialog h2 { text-align: center; }
+.bank-sec { margin: 0 0 12px; padding: 10px 12px; background: var(--cream-2); border: 2px solid var(--ink); border-radius: 14px; }
+.bank-sec h3 { margin: 0 0 6px; font: 800 15px var(--round); color: var(--text); }
+.bank-big { margin: 0 0 8px; display: flex; flex-direction: column; font-size: 16px; color: var(--text); }
+.bank-big b { font-size: 24px; font-family: var(--round); }
+.bank-big small { font-size: 12.5px; color: var(--muted); }
+.bank-btns { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.bank-btns span { flex: none; width: 70px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.bank-btns button, .share-btns button, .firm-opt > button { flex: 1; min-height: 38px; padding: 0 8px; border-radius: 12px; background: var(--cream); border: var(--edge); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 14px; color: var(--text); }
+.bank-btns button:active:not(:disabled), .share-btns button:active:not(:disabled), .firm-opt > button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.bank-btns button:disabled, .share-btns button:disabled, .firm-opt > button:disabled { opacity: 0.45; box-shadow: none; }
+.bank-news { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: #fff4d6; border: 2px solid var(--ink); font-size: 13.5px; font-weight: 700; color: var(--text); }
+.share, .firm-opt { display: grid; grid-template-columns: 54px 1fr; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 2px solid var(--ink-soft); }
+.firm-opt { grid-template-columns: 54px 1fr auto; }
+.firm-opt.locked { opacity: 0.55; }
+.share-pic { width: 54px; height: 54px; border-radius: 12px; background: var(--cream-3); border: 2px solid var(--ink); overflow: hidden; display: block; }
+.share-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.share-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.share-main b { font-family: var(--round); font-size: 15px; color: var(--text); }
+.share-main small { font-size: 12.5px; color: var(--muted); }
+.share-main em { font-style: normal; font-weight: 800; }
+.share-main em.up, .spark.up { color: var(--leaf-deep); }
+.share-main em.down, .spark.down { color: var(--bad); }
+.spark { grid-column: 2; width: 96px; height: 26px; }
+.spark polyline { stroke: currentColor; }
+.share-btns { grid-column: 1 / -1; display: flex; gap: 8px; }
+.firm-big { display: flex; justify-content: center; }
+.firm-big img { max-height: 150px; max-width: 100%; object-fit: contain; }
+#firmaDialog .primary { width: 100%; margin: 6px 0; }
+.win-goal { white-space: pre-line; }

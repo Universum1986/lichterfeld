@@ -24,6 +24,12 @@
     board: null,      // angefangene Schicht
     stats: { earned: 0, shifts: 0, perfect: 0, collapses: 0 },
     autoMarks: false,  // Punkte der Brille erst nach eigenem Einschalten (08.12.2026)
+    // 08.12.2026 (Wünsche „mehr Inhalt in Kapitel 1“, „Investition“, „eigene Firma“); alte Spielstände ohne diese Felder laufen weiter.
+    daily: null,      // Tagesaufgabe von heute: { day, id, done, … } (D.daily)
+    finds: {},        // Fundstücke am Fluss: id -> true
+    bank: null,       // Sparbuch und Anteile (D.bank legt es beim ersten Gebrauch an)
+    firma: null,      // eigene Firma: { id, level, since, ev, once }
+    eventDay: 0,      // Tag, an dem schon ein Erlebnis am Morgen beantwortet wurde
     sound: true,
     seenHelp: false,
     coach: 0,         // Anleitung im Rätsel: Schritt 0..3, 4 = fertig (game.js COACH)
@@ -36,6 +42,7 @@
   const save = Object.assign({}, defaults, stored && typeof stored === 'object' ? stored : {});
   save.stats = Object.assign({}, defaults.stats, save.stats);
   save.xpBonus = Object.assign({}, save.xpBonus);
+  save.finds = Object.assign({}, save.finds);
   // Spielstände von vor Kapitel 2 kennen kein Kapitel: mit Zimmer geht es in Kapitel 2 weiter.
   if (!stored || typeof stored !== 'object' || !(stored.chapter >= 1 && stored.chapter <= 5)) {
     save.chapter = save.owned && save.owned.zimmer ? 2 : 1;

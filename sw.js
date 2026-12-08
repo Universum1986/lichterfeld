@@ -1,8 +1,8 @@
 // Offline-Speicher für Lichterfeld. NICHT von Hand ändern: wird von tools/offline_bauen.js geschrieben.
-// Fassung 69b0c4611129, 310 Dateien, 20.2 MB.
+// Fassung 59616e811fa5, 328 Dateien, 20.5 MB.
 // Code, Stil und Seite: erst aus dem Netz (höchstens 3 s warten), sonst aus dem Speicher.
 // Bilder: aus dem Speicher, sonst aus dem Netz.
-const VERSION = '69b0c4611129';
+const VERSION = '59616e811fa5';
 const CACHE = 'lichterfeld-' + VERSION;
 const FILES = [
   "index.html",
@@ -138,21 +138,28 @@ const FILES = [
   "img/hund_1.webp",
   "img/hund_2.webp",
   "img/hund_3.webp",
+  "img/iso/anteil_baeckerei.webp",
+  "img/iso/anteil_cafe.webp",
+  "img/iso/anteil_werkstatt.webp",
   "img/iso/aussen_bruchbude.jpg",
   "img/iso/aussen_haus.jpg",
   "img/iso/aussen_lichthaus.jpg",
   "img/iso/aussen_villa.jpg",
   "img/iso/aussen_wohnung.jpg",
   "img/iso/ding_broetchen.webp",
+  "img/iso/ding_eintopf.webp",
   "img/iso/ding_essen.webp",
   "img/iso/ding_fein.webp",
   "img/iso/ding_handy.webp",
   "img/iso/ding_kleidung.webp",
+  "img/iso/ding_pasta.webp",
   "img/iso/ding_schirm.webp",
   "img/iso/ding_schlafsack.webp",
   "img/iso/ding_schuhe.webp",
+  "img/iso/ding_stulle.webp",
   "img/iso/ding_suppe.webp",
   "img/iso/ding_tasche.webp",
+  "img/iso/ding_thermos.webp",
   "img/iso/ding_zelt.webp",
   "img/iso/fahrzeug_auto_alt.webp",
   "img/iso/fahrzeug_auto_neu.webp",
@@ -238,6 +245,17 @@ const FILES = [
   "img/iso/figur_9_sauber_geht_b.webp",
   "img/iso/figur_9_schirm.webp",
   "img/iso/figur_9_tasche.webp",
+  "img/iso/firma_imbiss.webp",
+  "img/iso/firma_maler.webp",
+  "img/iso/firma_musik.webp",
+  "img/iso/fund_muenze.webp",
+  "img/iso/fund_murmel.webp",
+  "img/iso/fund_muschel.webp",
+  "img/iso/fund_postkarte.webp",
+  "img/iso/fund_schluessel.webp",
+  "img/iso/fund_soldat.webp",
+  "img/iso/geld_bank.webp",
+  "img/iso/geld_schwein.webp",
   "img/iso/haus_1.jpg",
   "img/iso/haus_2.jpg",
   "img/iso/haus_3.jpg",
