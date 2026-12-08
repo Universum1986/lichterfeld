@@ -46,8 +46,9 @@
   const dotsOn = () => !!(save.owned && save.owned.punkte && save.autoMarks);
   // Kapitel 2 (08.12.2026): mit Stufe 2 „zu schwer“, mit Stufe 1 „Jetzt ist Level 2 zu einfach.“ Darum Zwischenstufe:
   // Stufe 2, aber nur 1 bis 2 Schritte, die Stufe 2 brauchen (vorher meist 2 bis 6). ml = Kennung fürs gespeicherte Brett.
-  const PUZZLE_OPTS = { 1: { maxLevel: 1 }, 2: { maxLevel: 2, minL2: 1, maxL2: 2 }, 3: { maxLevel: 2 }, 4: { maxLevel: 3 }, 5: { maxLevel: 3 } };
-  const ML = { 1: 1, 2: '2m', 3: 2, 4: 3, 5: 3 };
+  // Spieler 08.12.2026: „Level 2 noch eine Spur schwerer“ → 2 bis 3 Schritte (gemessen 7×7: meist 3, sonst 2; vorher meist 2, sonst 1).
+  const PUZZLE_OPTS = { 1: { maxLevel: 1 }, 2: { maxLevel: 2, minL2: 2, maxL2: 3 }, 3: { maxLevel: 2 }, 4: { maxLevel: 3 }, 5: { maxLevel: 3 } };
+  const ML = { 1: 1, 2: '2m3', 3: 2, 4: 3, 5: 3 };
   const GEN_VERSION = 2;
 
   LF.startShift = function (jobId) {

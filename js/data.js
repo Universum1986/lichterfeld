@@ -883,11 +883,13 @@
     return a;
   };
   // Zins jede Nacht: 5 % (Spieler 08.12.2026; abgerundet, ab 20 Münzen mindestens 1). Das Sparbuch geht beim Zusammenbruch nicht verloren.
+  // Obergrenze (Spieler 08.12.2026): Zinsen nur auf die ersten 1000 Münzen, höchstens 50 je Nacht.
   D.ZINS = 0.05;
+  D.ZINS_MAX = 1000;
   D.interest = function (s) {
     if (!D.canBank(s)) return 0;
     const b = D.bank(s);
-    let i = Math.floor(b.spar * D.ZINS);
+    let i = Math.floor(Math.min(b.spar, D.ZINS_MAX) * D.ZINS);
     if (b.spar >= 20) i = Math.max(1, i);
     b.spar += i;
     b.zinsen = i;
