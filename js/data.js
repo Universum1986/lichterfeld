@@ -60,6 +60,14 @@
     { id: 'suppe', name: 'Heiße Suppe', price: 8, satt: 45, kraft: 2 },
     { id: 'essen', name: 'Warmes Essen', price: 15, satt: 80, kraft: 8 },
   ];
+  // Ab Kapitel 2 anderes Essen (Spieler 08.12.2026: „Level 2 soll auch anderes Essen haben.“): mehr Kraft, weil die Arbeit mehr kostet.
+  // pic: Bild img/iso/ding_<pic>.webp. Bis eigene Bilder da sind, zeigen sie die Bilder der Straßen-Gerichte.
+  D.FOOD_LATER = [
+    { id: 'stulle', pic: 'broetchen', name: 'Kaffee und Butterbrot', price: 6, satt: 25, kraft: 3 },
+    { id: 'eintopf', pic: 'suppe', name: 'Eintopf vom Herd', price: 12, satt: 55, kraft: 6 },
+    { id: 'pasta', pic: 'essen', name: 'Nudeln mit Salat', price: 20, satt: 85, kraft: 12 },
+  ];
+  D.foods = (s) => ((s.chapter || 1) >= 2 ? D.FOOD_LATER : D.FOOD);
 
   // ---------- Kapitel 1: Besitz (unverändert) ----------
   D.GOODS = [
@@ -79,7 +87,7 @@
   D.CHAPTERS = {
     1: { title: 'Raus von der Straße', goal: 'zimmer' },
     2: {
-      title: 'Die Bruchbude', place: 'in deiner Kammer unterm Dach', rent: 8, rentName: 'Miete', kraft: 14,
+      title: 'Die Bruchbude', place: 'in deiner Kammer unterm Dach', rent: 8, rentName: 'Miete', kraft: 13, kraftJob: 9,
       rentLine: 'Die Miete von {r} Münzen ist jede Nacht fällig.', rentMiss: 'Für die Miete hat das Geld nicht gereicht. Frau Szabo hat genommen, was da war.',
       furnish: [
         { id: 'k2_bett', name: 'Holzbett', price: 70, fx: { kraft: 3 }, text: 'Ein altes Holzbett vom Sperrmüll, frisch abgeschliffen. Du schläfst nicht mehr auf dem Boden: Kraft +3 jede Nacht.' },
@@ -150,12 +158,15 @@
   D.CHAPTERS[1].goal = D.GOODS.find((g) => g.id === 'zimmer');
   // Rätselhilfe zum Kaufen, in jedem Kapitel, teuer (Spieler 07.12.2026: „Punkte an Option entfernen … bzw es kaufen können aber mit viel Geld“).
   D.HELPER = { id: 'punkte', name: 'Brille', price: 200, ch: 1, kind: 'help', gain: 'Im Rätsel zeigen Punkte von selbst, wo kein Licht mehr hin darf',
-    text: 'Eine gute Brille vom Optiker. Ohne sie musst du jedes Feld selbst ankreuzen. Die Punkte kannst du im Rätsel jederzeit aus- und einschalten.' };
+    text: 'Eine gute Brille vom Optiker. Ohne sie musst du jedes Feld selbst ankreuzen. Nach dem Kauf sind die Punkte aus: Im Rätsel schaltest du sie mit „Punkte an“ selbst ein und wieder aus.' };
   D.ALL_GOODS.push(D.HELPER);
+  // Ab Kapitel 2 kostet die Brille mehr (Spieler 08.12.2026: „Punkte an soll im Level 2 mehr kosten und muss extra aktiviert werden“).
+  D.HELPER_PRICE_LATER = 400;
+  D.price = (s, g) => (g.id === 'punkte' && (s.chapter || 1) >= 2 ? D.HELPER_PRICE_LATER : g.price);
 
   const byId = (list, id) => list.find((x) => x.id === id);
   D.job = (id) => byId(D.JOBS, id);
-  D.food = (id) => byId(D.FOOD, id);
+  D.food = (id) => byId(D.FOOD, id) || byId(D.FOOD_LATER, id);
   D.good = (id) => byId(D.ALL_GOODS, id);
   D.chapter = (s) => D.CHAPTERS[Math.max(1, Math.min(D.LAST_CHAPTER, s.chapter | 0))];
 
@@ -253,7 +264,8 @@
   };
 
   // Kraft, die eine Schicht kostet. Kapitel 1 bleibt frei (dort zählt der Schlafplatz); danach kostet großes Brett mehr.
-  D.shiftKraft = (s, job) => ((s.chapter || 1) >= 2 ? Math.max(0, Math.max(0, job.size - 4) * D.KRAFT_PER_SIZE - D.fx(s).weg) : 0);
+  // Kapitel 2 kostet mehr (Spieler 08.12.2026: „Level 2 hat man automatisch mehr Kraft. Die Arbeit soll mehr Kraft kosten.“): kraftJob 9 statt 7 je Feld (7×7: 27 statt 21), Nacht +13 statt +14. Simulation: Kapitel 2 dauert dann etwa 35 statt 27 Tage.
+  D.shiftKraft = (s, job) => ((s.chapter || 1) >= 2 ? Math.max(0, Math.max(0, job.size - 4) * (D.chapter(s).kraftJob || D.KRAFT_PER_SIZE) - D.fx(s).weg) : 0);
   // Das beste Fahrzeug, das man besitzt (oder null).
   D.vehicle = (s) => D.ALL_GOODS.filter((g) => g.fx && g.fx.weg && s.owned[g.id]).sort((a, b) => b.fx.weg - a.fx.weg)[0] || null;
 
@@ -306,9 +318,12 @@
 
   // Kaufen. Gibt null zurück, wenn es nicht geht, sonst { goal, from, days }.
   D.buy = function (s, g) {
-    if (D.goodState(s, g) !== 'open' || s.coins < g.price) return null;
-    s.coins -= g.price;
+    const price = D.price(s, g);
+    if (D.goodState(s, g) !== 'open' || s.coins < price) return null;
+    s.coins -= price;
     s.owned[g.id] = true;
+    // Die Punkte der Brille sind nach dem Kauf aus; man schaltet sie im Rätsel selbst ein.
+    if (g.id === 'punkte') s.autoMarks = false;
     const res = { goal: g.kind === 'goal', from: s.chapter || 1, days: D.chapterDays(s) };
     if (res.goal) {
       if (res.from < D.LAST_CHAPTER) {

@@ -23,7 +23,7 @@
     outside: false,   // ab Kapitel 2: Szene zeigt das Haus von außen statt den Raum
     board: null,      // angefangene Schicht
     stats: { earned: 0, shifts: 0, perfect: 0, collapses: 0 },
-    autoMarks: true,
+    autoMarks: false,  // Punkte der Brille erst nach eigenem Einschalten (08.12.2026)
     sound: true,
     seenHelp: false,
     coach: 0,         // Anleitung im Rätsel: Schritt 0..3, 4 = fertig (game.js COACH)

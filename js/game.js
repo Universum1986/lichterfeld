@@ -11,7 +11,8 @@
 
   // Gut unterscheidbare Feldfarben, bewusst ohne Gelb (das gehört den Lichtern).
   // Fassung 06.12.2026 (helles Brett): klare, weiche Töne – Aprikose, Himmelblau, Blattgrün, Veilchen, Orchidee, Petrol, Nebelblau, Ziegel, Kobalt, Senf.
-  const COLORS = ['#ef9a6a', '#6eb3e0', '#8fcb7d', '#a088d8', '#ea8fb6', '#4fb3a8', '#aab8d2', '#c9655f', '#6f86d6', '#cfc35e'];
+  // Kräftiger seit 08.12.2026 (Spieler: „Die Farben vom Spielfeld muss etwas kräftiger sein.“), Reihenfolge wie vorher.
+  const COLORS = ['#f78a4e', '#4aa8ec', '#74c860', '#9474e6', '#f07aae', '#2fb5a6', '#93a7d8', '#d9534c', '#5a78e6', '#e0cd45'];
 
   const $ = (id) => document.getElementById(id);
   const board = $('board');
@@ -43,7 +44,8 @@
   let msgTimer = 0;
 
   const dotsOn = () => !!(save.owned && save.owned.punkte && save.autoMarks);
-  const PUZZLE_LEVEL = { 1: 1, 2: 2, 3: 2, 4: 3, 5: 3 };
+  // Kapitel 2 seit 08.12.2026 auf Stufe 1 (Spieler: „Level 2 ist zu schwer es soll einfacher sein.“).
+  const PUZZLE_LEVEL = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 3 };
   const GEN_VERSION = 2;
 
   LF.startShift = function (jobId) {
@@ -65,7 +67,9 @@
     puzzle = Gen.generate(n, seed, { maxLevel: maxLevel });
     puzzle.seed = seed;
     // Ältere Spielstände hatten ein anderes (schwereres) Rätsel zum selben Startwert: dann leer beginnen.
-    const usable = stored && stored.gv === GEN_VERSION && Array.isArray(stored.cells) && stored.cells.length === n * n;
+    // ml = Schwierigkeit, mit der das gespeicherte Brett entstand (ältere Stände ohne ml: Kapitel 2 hatte Stufe 2).
+    const storedLevel = stored ? stored.ml || (ch === 2 ? 2 : maxLevel) : 0;
+    const usable = stored && stored.gv === GEN_VERSION && storedLevel === maxLevel && Array.isArray(stored.cells) && stored.cells.length === n * n;
     cells = usable ? stored.cells.slice() : new Array(n * n).fill(EMPTY);
     elapsed = usable ? stored.elapsed || 0 : 0;
     hints = usable ? stored.hints || 0 : 0;
@@ -252,7 +256,7 @@
   function coachText(step) {
     const skip = ' <button class="coach-ok" data-coach="skip">Kenne ich</button>';
     if (step === 0) return '<span class="ci ci-x"></span> <b>Tippe auf ein Feld.</b> Ein Kreuz heißt: Hier kommt sicher kein Licht hin.' + skip;
-    if (step === 1) return '<span class="ci ci-l"></span> <b>Tippe das Kreuz noch einmal:</b> Jetzt steht dort dein Licht. Ein drittes Tippen macht das Feld wieder leer.' + skip;
+    if (step === 1) return '<span class="ci ci-l"></span> <b>Tippe zweimal schnell</b> auf ein Feld: Dann steht dort dein Licht. Liegt es falsch, wird das Feld rot und du verlierst ein Leben. Einmal tippen setzt oder löscht nur ein Kreuz.' + skip;
     if (step === 2) return (dotsOn() ? '<span class="ci ci-d"></span> <b>Punkte:</b> Hier darf kein Licht mehr hin. ' : '') +
       '<b>Wisch mit dem Finger</b> über mehrere Felder: viele Kreuze auf einmal.' + skip;
     if (step === 3) return '<b>Unten:</b> „Zurück“ nimmt den letzten Zug zurück, „Tipp“ zeigt ein richtiges Feld (dann nur noch ★). Alles noch einmal: <b>?</b> oben.' +
@@ -283,7 +287,7 @@
   // ---------- Züge ----------
   function storeBoard() {
     if (won) return;
-    save.board = { job: job.id, seed: puzzle.seed, gv: GEN_VERSION, cells: cells.slice(), elapsed: elapsed, hints: hints, mistake: mistake, lives: lives, wrong: Array.from(wrong) };
+    save.board = { job: job.id, seed: puzzle.seed, gv: GEN_VERSION, ml: PUZZLE_LEVEL[Math.max(1, Math.min(5, save.chapter || 1))], cells: cells.slice(), elapsed: elapsed, hints: hints, mistake: mistake, lives: lives, wrong: Array.from(wrong) };
     LF.persist();
   }
 
@@ -295,6 +299,51 @@
     storeBoard();
   }
 
+  // Tippen (Spieler 08.12.2026: „Manchmal komme ich nur an und wird als falscher Treffer gewertet. Nur wenn man doppelt
+  // draufklickt ist es ein aufdecken.“): einmal tippen = Kreuz an/aus (ein Licht wird wieder leer), nur ein schneller
+  // Doppeltipp auf dasselbe Feld setzt ein Licht. Das erste Tippen des Doppeltipps wird dabei zurückgenommen.
+  const DOUBLE_MS = 380;
+  let lastTap = { i: -1, t: 0, prev: EMPTY, pushed: false };
+  function popCell(i, cls, ms) {
+    const el = cellEls[i];
+    if (!el) return;
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), ms);
+  }
+  function tapCell(i) {
+    const now = performance.now();
+    if (lastTap.i === i && now - lastTap.t < DOUBLE_MS) {
+      const first = lastTap;
+      lastTap = { i: -1, t: 0, prev: EMPTY, pushed: false };
+      if (first.pushed && undoStack.length) undoStack.pop();
+      if (!wrong.has(i)) cells[i] = first.prev;
+      placeLight(i);
+      return;
+    }
+    const prev = cells[i];
+    lastTap = { i: i, t: now, prev: prev, pushed: false };
+    if (wrong.has(i)) { say('Hier steht schon fest: kein Licht.', 2500); return; }
+    cells[i] = prev === EMPTY ? MARK : EMPTY;
+    LF.sound(cells[i] === MARK ? 'mark' : 'clear');
+    if (cells[i] === MARK) { popCell(i, 'pop', 400); LF.buzz(6); }
+    lastTap.pushed = true;
+    commit([[i, prev]]);
+    if (cells[i] === MARK) coachDone(0);
+  }
+  function placeLight(i) {
+    if (wrong.has(i)) { say('Hier steht schon fest: kein Licht.', 2500); return; }
+    if (cells[i] === LIGHT) { render(); return; }
+    const prev = cells[i];
+    if (!isSol(i)) { wrongLight(i); return; }
+    cells[i] = LIGHT;
+    LF.sound('light');
+    LF.buzz([10, 30, 14]);
+    popCell(i, 'yay', 800);
+    commit([[i, prev]]);
+    coachDone(0); coachDone(1);
+  }
+
+  // Tastatur: Enter/Leertaste wechselt wie früher leer → Kreuz → Licht.
   function cycle(i) {
     if (wrong.has(i)) { say('Hier steht schon fest: kein Licht.', 2500); return; }
     const prev = cells[i];
@@ -474,7 +523,7 @@
   });
   els.win.addEventListener("close", () => LF.showCoins());
 
-  // ---------- Eingabe: Tippen wechselt leer → Kreuz → Licht, Wischen setzt oder löscht Kreuze ----------
+  // ---------- Eingabe: einmal tippen = Kreuz an/aus, zweimal schnell = Licht, Wischen setzt oder löscht Kreuze ----------
   let drag = null;
 
   function cellAtPoint(x, y) {
@@ -520,7 +569,7 @@
     const d = drag;
     drag = null;
     if (d.moved) { commit(d.step); if (d.step.length > 1 && d.to === MARK) coachDone(2); }
-    else if (!cancelled && d.last === d.start) cycle(d.start);
+    else if (!cancelled && d.last === d.start) tapCell(d.start);
   }
   board.addEventListener('pointerup', (e) => endDrag(e, false));
   board.addEventListener('pointercancel', (e) => endDrag(e, true));

@@ -187,13 +187,13 @@
   // Figur und Kleidung mit Schrittbildern ("<Nummer>_<Stufe>").
   // Seit 07.12.2026 alle 9 Figuren in alt und sauber (Spieler „Ja, übertragen“); fehlt ein Bild, geht die Figur wie früher ohne Schritte.
   const STEP_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [n + '_alt', n + '_sauber']);
-  function startWander(scene) {
+  function startWander(scene, cfg) {
     const run = ++wanderRun;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const stage = scene.querySelector('.stage.iso');
     const fig = stage && stage.querySelector('.fig');
     if (!fig) return;
-    const B = LF.ISO_BRIDGE;
+    const B = cfg || LF.ISO_BRIDGE;
     const alive = () => run === wanderRun && fig.isConnected;
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     let pos = [0, 0]; // Versatz in Bildpixeln gegenüber dem Platz zu Hause
@@ -310,14 +310,28 @@
       feuer: async () => { fig.classList.add('warm'); flash('.sparks', 3500); await wait(4200); fig.classList.remove('warm'); },
       kiste: async () => { flash('.steam', 4500); await wait(4500); },
       fluss: async () => { fig.classList.add('throw'); await wait(500); fig.classList.remove('throw'); await wait(700); flash('.ripple', 2600); await wait(3000); },
+      // Zuhause ab Kapitel 2 (08.12.2026): am Fenster hinausschauen, am Bett ausruhen, an der Kochplatte kochen, an der Lampe lesen, kurz zur Tür hinaus.
+      fenster: async () => { await wait(3800); },
+      bett: async () => { await wait(4200); },
+      kochen: async () => { flash('.steam', 4500); await wait(4500); },
+      lampe: async () => { flash('.glow.lamp', 3500); await wait(3500); },
+      tuer: async () => {
+        await fig.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {});
+        await wait(4000);
+        if (alive()) await fig.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {});
+      },
       zelt: async () => {
         await fig.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {});
         await wait(5000);
         if (alive()) await fig.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: 'forwards' }).finished.catch(() => {});
       },
     };
-    const places = Object.keys(B.spots).filter((p) => p !== 'zelt' || stage.querySelector('.glow.tent'));
-    if (!stage.querySelector('.sparks')) places.splice(places.indexOf('feuer'), 1);
+    let places;
+    if (cfg) places = cfg.places.slice();
+    else {
+      places = Object.keys(B.spots).filter((p) => p !== 'zelt' || stage.querySelector('.glow.tent'));
+      if (!stage.querySelector('.sparks')) places.splice(places.indexOf('feuer'), 1);
+    }
     (async () => {
       await wait(2500);
       let last = '';
@@ -477,6 +491,24 @@
       fig: { right: 484, bottom: 586, h: 640 }, dog: { left: 700, bottom: 420, k: 1.07 } })),
   };
   LF.ISO_HOME = ISO_HOME;
+  // Figur geht auch zu Hause umher (Spieler 08.12.2026: „Level 2 bewegt sich die Figur nicht.“).
+  // Fußpunkte in Bildpixeln (1744 × 2336), gemessen an iso/zimmer_6; jeder Ort erst ab der Einrichtungsstufe, die ihn zeigt
+  // (from = Zahl der gekauften Dinge: 1 Bett, 2 Tisch und Kochplatte, 3 Stehlampe). steam: Dampf über dem Topf.
+  const ISO_WANDER = {
+    2: {
+      spots: { fenster: [620, 1380], bett: [1010, 1440], tuer: [1470, 1540], kochen: [600, 1380], lampe: [300, 1790] },
+      dogSpots: { fenster: [820, 1470], bett: [1200, 1500], tuer: [1290, 1640], kochen: [820, 1470], lampe: [470, 1900] },
+      from: { fenster: 0, tuer: 0, bett: 1, kochen: 2, lampe: 3 },
+      steam: [350, 930],
+    },
+  };
+  function wanderCfg(ch) {
+    const W = ISO_WANDER[ch];
+    if (!W) return null;
+    const stage = D.homeStage(save);
+    const places = Object.keys(W.from).filter((p) => stage >= W.from[p] && !(p === 'fenster' && stage >= W.from.kochen));
+    return { spots: W.spots, dogSpots: W.dogSpots, places: places };
+  }
   const ISO_OUTSIDE = {
     2: { bg: 'img/iso/aussen_bruchbude.jpg', glows: [[775, 577, 200, 'candle']], car: { left: 170, bottom: 220, h: 360 } },
     3: { bg: 'img/iso/aussen_wohnung.jpg', glows: [[1216, 1134, 200, 'candle']], car: { left: 170, bottom: 220, h: 360 } },
@@ -496,6 +528,8 @@
       if (g[3] === 'phone') { if (save.owned.handy) front.push(g); return; }
       s += glow(g[0], g[1], g[2], g[3]);
     });
+    const W = ISO_WANDER[chapterNo()];
+    if (W && W.steam && D.homeStage(save) >= W.from.kochen) s += '<i class="steam" style="left:' + pctX(W.steam[0]) + ';top:' + pctY(W.steam[1]) + '"><b></b><b></b><b></b></i>';
     s += isoFigImg(sc.fig.right, sc.fig.bottom, sc.fig.h);
     if (save.flags.hund) s += isoDogImg(sc.dog.left, sc.dog.bottom, sc.dog.k);
     front.forEach((g) => { s += glow(g[0], g[1], g[2], g[3]); });
@@ -628,13 +662,13 @@
     const pic = cardThumb(g);
     const st = D.goodState(save, g);
     const fx = D.fxText(g);
-    const cls = st === 'owned' ? ' owned' : st === 'later' ? ' later' : save.coins >= g.price ? ' can' : '';
+    const cls = st === 'owned' ? ' owned' : st === 'later' ? ' later' : save.coins >= D.price(save, g) ? ' can' : '';
     return '<button class="card small' + (pic ? ' pic' : '') + cls + '" data-good="' + g.id + '">' + pic +
       '<span class="card-body"><span class="card-name">' + g.name + '</span>' +
       (fx ? '<span class="card-fx">' + fx + '</span>' : '') +
       (st === 'owned' ? '<span class="card-price done">hast du</span>'
         : st === 'later' ? '<span class="card-price later-note">danach</span>'
-        : '<span class="card-price"><i class="coin sm"></i>' + g.price + '</span>') + '</span></button>';
+        : '<span class="card-price"><i class="coin sm"></i>' + D.price(save, g) + '</span>') + '</span></button>';
   }
 
   function render() {
@@ -646,7 +680,9 @@
     const scene = $('scene');
     scene.classList.add('bridge');
     scene.innerHTML = ch >= 2 ? (save.outside ? outsideScene() : homeScene()) + sceneToggle() : bridgeScene();
-    if (ch < 2) startWander(scene); else wanderRun++;
+    if (ch < 2) startWander(scene);
+    else if (!save.outside && wanderCfg(ch)) startWander(scene, wanderCfg(ch));
+    else wanderRun++;
     LF.showCoins();
     setNeed('needSatt', save.satt, save.satt < hungerPerNight());
     setNeed('needKraft', save.kraft, save.kraft < TIRED_BELOW);
@@ -662,8 +698,8 @@
 
     renderGoal();
 
-    $('foodRow').innerHTML = D.FOOD.map((f) =>
-      '<button class="card small pic' + (save.coins >= f.price ? ' can' : '') + '" data-food="' + f.id + '"' + (save.coins >= f.price ? '' : ' disabled') + '>' + thumbImg(dingSrc(f.id)) +
+    $('foodRow').innerHTML = D.foods(save).map((f) =>
+      '<button class="card small pic' + (save.coins >= f.price ? ' can' : '') + '" data-food="' + f.id + '"' + (save.coins >= f.price ? '' : ' disabled') + '>' + thumbImg(dingSrc(f.pic || f.id)) +
       '<span class="card-body"><span class="card-name">' + f.name + '</span><span class="card-fx">Satt +' + f.satt + (f.kraft ? ' · Kraft +' + f.kraft : '') + '</span>' +
       '<span class="card-price"><i class="coin sm"></i>' + f.price + '</span></span></button>').join('');
 
@@ -755,7 +791,7 @@
     if (!g) return;
     buying = g;
     const st = D.goodState(save, g);
-    const missing = g.price - save.coins;
+    const missing = D.price(save, g) - save.coins;
     $('buyName').textContent = g.name;
     $('buyNote').textContent = g.text;
     $('buyPic').innerHTML = cardThumb(g);
@@ -764,9 +800,9 @@
     const btn = $('buyBtn');
     btn.hidden = st !== 'open';
     btn.disabled = missing > 0;
-    btn.innerHTML = missing > 0 ? 'Noch ' + missing + ' Münzen' : 'Für <i class="coin sm"></i>' + g.price + ' kaufen';
+    btn.innerHTML = missing > 0 ? 'Noch ' + missing + ' Münzen' : 'Für <i class="coin sm"></i>' + D.price(save, g) + ' kaufen';
     const prev = D.prevOf(g);
-    $('buyOwned').textContent = st === 'owned' ? 'Das hast du schon.' : 'Eins nach dem anderen: Das kommt nach „' + (prev ? prev.name : '') + '“ und kostet dann ' + g.price + ' Münzen.';
+    $('buyOwned').textContent = st === 'owned' ? 'Das hast du schon.' : 'Eins nach dem anderen: Das kommt nach „' + (prev ? prev.name : '') + '“ und kostet dann ' + D.price(save, g) + ' Münzen.';
     $('buyOwned').hidden = st === 'open';
     LF.sound('tap');
     buy.showModal();
