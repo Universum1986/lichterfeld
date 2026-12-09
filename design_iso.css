@@ -347,6 +347,8 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 /* Arbeitsplatz unter dem Brett: nimmt nur den freien Platz (flex), Größen nach dessen Höhe (cqh). Unter 96 px Höhe verschwindet er. */
 #play .workbench { flex: 1 1 0; min-height: 0; container: wb / size; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 6px; pointer-events: none; }
 @container wb (max-height: 96px) { #play .workbench .wb-crew, #play .workbench .wb-pay { display: none; } }
+/* Ältere Browser ohne Container-Queries (iOS 15 und früher): Arbeitsplatz weglassen, sonst stimmen die Größen nicht. */
+@supports not (container-type: size) { #play .workbench { display: none; } }
 #play .wb-crew { --fb: min(calc((100cqh - 8px) / 1.1), 168px); position: relative; display: flex; align-items: flex-end; gap: 0; margin-bottom: 2px; }
 #play .wb-crew::before { content: ""; position: absolute; left: -6px; right: -6px; bottom: -4px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(60, 40, 20, 0.3), transparent 70%); }
 #play .wb-fig, #play .wb-dog { position: relative; display: block; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 3px 2px rgba(40, 24, 10, 0.28)); animation: wbBreathe 3.6s ease-in-out infinite; }
