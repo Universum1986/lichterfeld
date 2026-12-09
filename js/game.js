@@ -108,6 +108,7 @@
     crew.className = 'wb-crew';
     crew.style.setProperty('--s', w.scale.toFixed(3));
     crew.style.setProperty('--dr', w.dogRatio.toFixed(3));
+    crew.style.setProperty('--ov', (w.over || 0).toFixed(4));   // Hutkrempe rechts: Hund rückt nicht weg
     crew.innerHTML = imgTag('wb-fig', w.fig, w.figErsatz) + (w.dog ? imgTag('wb-dog', w.dog, w.dogErsatz) : '') + '<i class="wb-pop" id="wbPop"></i>';
     $('wbThing').src = 'img/job_' + job.id + '.webp';
     payShown = -1;

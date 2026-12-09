@@ -136,14 +136,22 @@
   // Kapitel 1 im Look „Isometrisch“: Figur steht (alt, nach dem Kleiderkauf sauber), Hund liegt; Höhen nach echten Maßen.
   // Kleidungsstufe im Look „Isometrisch“: Kapitel 3 nach dem Kauf „Feine Kleidung“ die feine Fassung; Kapitel 4 mit Ledertasche; Kapitel 5 dazu der Stockschirm.
   // Eigene Funktionen, damit auch das Rätsel (LF.workFigure, 09.12.2026) dieselbe Figur zeigt wie das Lager.
-  const isoLevel = () => (save.owned.fein && save.owned.tasche ? (save.owned.schirm ? 'schirm' : 'tasche') : save.owned.fein ? 'fein' : save.owned.kleidung ? 'sauber' : 'alt');
-  const isoLevelErsatz = (lvl) => (lvl === 'schirm' ? 'tasche' : lvl === 'tasche' ? 'fein' : lvl === 'alt' ? 'alt' : 'sauber');
+  // Seit 09.12.2026 frei wählbar: die Figur trägt, was in save.wear steht (eine Stufe oder ein gekaufter Look), sonst die höchste gekaufte Stufe (D.worn).
+  const isoLevel = () => D.worn(save);
+  // Fehlt das Bild: bei einem Look die höchste gekaufte Stufe, bei einer Stufe die darunter.
+  const isoLevelErsatz = (lvl) => (D.look(lvl) ? D.topStage(save) : lvl === 'schirm' ? 'tasche' : lvl === 'tasche' ? 'fein' : lvl === 'alt' ? 'alt' : 'sauber');
+  // Looks haben eine höhere Leinwand (Mützen, Hüte) und manchmal eine breitere (Hutkrempe rechts), der Körper bleibt gleich groß:
+  // [Faktor s, Überstand e] aus D.LOOK_S (tools/kleider_bauen.js), Stufen: [1, 0]. Höhe = Höhe des Standbilds × s; e (in Standbildhöhen)
+  // wird mit negativem margin-right ausgeglichen, weil die Bilder mit „right“ hängen.
+  const lookScale = (look, id) => { const t = D.LOOK_S[look + 1]; return (t && t[id]) || [1, 0]; };
   function isoFigImg(right, bottom, h) {
     const look = lookIndex();
     const lvl = isoLevel();
     const ersatz = isoLevelErsatz(lvl);
+    const [s, e] = lookScale(look, lvl);
+    const base = Math.round(h * standScale());
     return '<img class="fig" src="' + isoFigSrc(look, lvl) + '" alt="" draggable="false"' + fallback(isoFigSrc(look, ersatz)) +
-      ' style="right:' + pctX(right) + ';bottom:' + pctY(bottom) + ';height:' + pctY(Math.round(h * standScale())) + '">';
+      ' style="right:' + pctX(right) + ';bottom:' + pctY(bottom) + ';height:' + pctY(Math.round(base * s)) + (e ? ';margin-right:-' + pctX(e * base) : '') + '">';
   }
   // k: Maßstab des Bilds gegenüber dem Lager (Zimmer sind näher gezeigt).
   function isoDogImg(left, bottom, k) {
@@ -615,10 +623,11 @@
     const look = lookIndex();
     const lvl = isoLevel();
     const d = dogIndex();
+    const [s, e] = lookScale(look, lvl);   // Looks haben eine höhere Leinwand: Körper bleibt gleich groß, der Hund auch
     return {
-      fig: isoFigSrc(look, lvl), figErsatz: isoFigSrc(look, isoLevelErsatz(lvl)), scale: standScale(),
+      fig: isoFigSrc(look, lvl), figErsatz: isoFigSrc(look, isoLevelErsatz(lvl)), scale: standScale() * s, over: e * standScale(),
       dog: save.flags.hund ? isoDogStandSrc(d) : null, dogErsatz: dogSrc(d),
-      dogRatio: (DOGS[d].isoStandH || DOGS[d].isoH * 1.3) / (600 * standScale()),
+      dogRatio: (DOGS[d].isoStandH || DOGS[d].isoH * 1.3) / (600 * standScale() * s),
     };
   };
   // Ziel des laufenden Kapitels: Name, Preis, bisheriger Stand (null nach dem Finale).
@@ -1028,14 +1037,20 @@
   // Saubere Kleidung ist in jedem Kapitel kaufbar (billig, und ohne sie bleibt „Kellnern“ gesperrt); die anderen Stufen nur, wenn die Reihen sie schon zeigen.
   function kleiderState(k) {
     if (k.id === isoLevel()) return 'worn';
+    if (k.look) return D.lookState(save, k.look);   // Looks: owned, open, soon (gibt es erst in einem späteren Kapitel)
     if (!k.good) return 'owned';
     const g = D.good(k.good);
     if (save.owned[g.id]) return 'owned';
     if (g.id !== 'kleidung' && g.ch > chapterNo()) return 'soon';
     return D.goodState(save, g) === 'later' ? 'later' : 'open';
   }
+  // Alles im Schrank: die fünf Stufen und die sechs Looks (09.12.2026, Spieler: mehr Auswahl, frei wählen, was die Figur trägt).
+  // Looks sind nur zum Schönsein: sie kosten Münzen und bringen keinen Vorteil. Bilder img/iso/figur_<n>_<look>.webp.
+  const kleiderListe = () => KLEIDER.concat(D.LOOKS.map((l) => ({ id: l.id, name: l.name, wear: l.name, look: l, text: l.text })));
+  const kleiderPreis = (k) => (k.look ? k.look.price : D.price(save, D.good(k.good)));
   // Was die Stufe bringt: Wirkung (Lohn, Kraft) oder die Arbeiten, die sie öffnet; beides aus den Spielregeln gelesen.
   function kleiderFacts(k) {
+    if (k.look) return 'Nur fürs Aussehen, ohne Vorteil';
     if (!k.good) return '';
     const g = D.good(k.good);
     const fx = D.fxText(g);
@@ -1046,38 +1061,46 @@
   // Karte im Lager: kleines Bild der Figur in ihrer Kleidung, grün umrandet, wenn eine neue Stufe kaufbar und bezahlbar ist.
   function kleiderCard() {
     const lvl = isoLevel();
-    const worn = KLEIDER.find((k) => k.id === lvl) || KLEIDER[0];
+    const worn = kleiderListe().find((k) => k.id === lvl) || KLEIDER[0];
     const can = KLEIDER.some((k) => k.good && kleiderState(k) === 'open' && save.coins >= D.price(save, D.good(k.good)));
     return '<button class="card small pic' + (can ? ' can' : '') + '" data-open="kleider"><span class="card-thumb kl-thumb">' + kleiderImg(lvl) + '</span>' +
       '<span class="card-body"><span class="card-name">Einkleiden</span><span class="card-fx">Du trägst: ' + worn.wear + '</span><span class="card-price">Kleiderschrank</span></span></button>';
   }
   const KLEIDER_SCHLOSS = '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 12.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-7A1.5 1.5 0 0 1 5.5 11zm2.5 0h5V8a2.5 2.5 0 0 0-5 0z"/></svg>';
   function renderKleider(pop) {
-    if (!KLEIDER.some((k) => k.id === kleiderSel)) kleiderSel = isoLevel();
-    const sel = KLEIDER.find((k) => k.id === kleiderSel);
+    const liste = kleiderListe();
+    if (!liste.some((k) => k.id === kleiderSel)) kleiderSel = isoLevel();
+    const sel = liste.find((k) => k.id === kleiderSel);
     const st = kleiderState(sel);
     const g = sel.good ? D.good(sel.good) : null;
-    const price = g ? D.price(save, g) : 0;
+    const price = sel.look || g ? kleiderPreis(sel) : 0;
     const missing = price - save.coins;
     const facts = kleiderFacts(sel);
     let act;
     if (st === 'worn') act = '<span class="kl-state ok">✓ Das trägst du gerade.</span>';
-    else if (st === 'owned') act = '<span class="kl-state ok">✓ Gehört dir.</span>';
+    else if (st === 'owned') act = '<span class="kl-state ok">✓ Gehört dir.</span><button class="kl-buy" type="button" data-kwear>Anziehen</button>';
     else if (st === 'open') act = '<button class="kl-buy" type="button" data-kbuy' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? 'Noch ' + missing + ' Münzen' : 'Für <i class="coin sm"></i>' + price + ' kaufen') + '</button>';
-    else if (st === 'soon') act = '<span class="kl-state">Gibt es ab Kapitel ' + g.ch + '.</span>';
+    else if (st === 'soon') act = '<span class="kl-state">Gibt es ab Kapitel ' + (sel.look ? sel.look.ch : g.ch) + '.</span>';
     else { const prev = D.prevOf(g); act = '<span class="kl-state">Erst: ' + (prev ? prev.name : '') + '.</span>'; }
-    const chips = KLEIDER.map((k) => {
+    const chip = (k) => {
       const s = kleiderState(k);
       const off = s === 'soon' || s === 'later';
       const badge = s === 'worn' || s === 'owned' ? '<i class="kl-badge" aria-hidden="true">✓</i>'
         : off ? '<i class="kl-badge lock" aria-hidden="true">' + KLEIDER_SCHLOSS + '</i>'
-        : '<span class="kl-tag"><i class="coin sm"></i>' + D.price(save, D.good(k.good)) + '</span>';
-      return '<button type="button" class="kl-chip' + (k.id === kleiderSel ? ' sel' : '') + (off ? ' off' : '') + '" data-kpick="' + k.id + '" aria-label="' + k.name + ' anprobieren" aria-pressed="' + (k.id === kleiderSel) + '">' + kleiderImg(k.id) + badge + '</button>';
-    }).join('');
+        : '<span class="kl-tag"><i class="coin sm"></i>' + kleiderPreis(k) + '</span>';
+      return '<button type="button" class="kl-chip' + (k.id === kleiderSel ? ' sel' : '') + (s === 'worn' ? ' worn' : '') + (off ? ' off' : '') + '" data-kpick="' + k.id + '" aria-label="' + k.name + ' anprobieren" aria-pressed="' + (k.id === kleiderSel) + '">' + kleiderImg(k.id) + badge + '</button>';
+    };
+    // Looks haben höhere Bilder (Mützen, Hüte): --k = Höhe des angezeigten Bilds, --km = das größte davon, damit die Bühne nicht springt.
+    const look = lookIndex();
+    const kAkt = standScale() * lookScale(look, sel.id)[0];
+    const kMax = standScale() * Math.max(1, ...D.LOOKS.map((l) => lookScale(look, l.id)[0]));
     $('kleiderBody').innerHTML =
-      '<div class="kl-stage" style="--k:' + standScale().toFixed(3) + '"><div class="kl-fig">' + kleiderImg(sel.id, pop ? 'pop' : '') + '</div>' +
+      '<div class="kl-stage" style="--k:' + kAkt.toFixed(3) + ';--km:' + kMax.toFixed(3) + '"><div class="kl-fig">' + kleiderImg(sel.id, pop ? 'pop' : '') + '</div>' +
       '<div class="kl-info"><h3>' + sel.name + '</h3><p>' + sel.text + '</p>' + (facts ? '<p class="kl-facts">' + facts + '</p>' : '') + act + '</div></div>' +
-      '<div class="kl-strip" role="group" aria-label="Kleidung anprobieren">' + chips + '</div>';
+      '<div class="kl-head">Kleidung</div>' +
+      '<div class="kl-strip" role="group" aria-label="Kleidung anprobieren">' + KLEIDER.map(chip).join('') + '</div>' +
+      '<div class="kl-head">Looks <span>nur fürs Aussehen</span></div>' +
+      '<div class="kl-strip kl-looks" role="group" aria-label="Looks anprobieren">' + liste.slice(KLEIDER.length).map(chip).join('') + '</div>';
   }
   $('kleiderRow').addEventListener('click', (e) => {
     if (!e.target.closest('[data-open="kleider"]')) return;
@@ -1089,17 +1112,34 @@
   $('kleiderBody').addEventListener('click', (e) => {
     const p = e.target.closest('[data-kpick]');
     if (p) { kleiderSel = p.dataset.kpick; LF.sound('tap'); renderKleider(); return; }
-    if (!e.target.closest('[data-kbuy]')) return;
-    const k = KLEIDER.find((x) => x.id === kleiderSel);
-    if (!k || !k.good || kleiderState(k) !== 'open') return;
-    const g = D.good(k.good);
-    if (!D.buy(save, g)) return;
+    const k = kleiderListe().find((x) => x.id === kleiderSel);
+    if (!k) return;
+    if (e.target.closest('[data-kwear]')) {   // anziehen, was dir gehört (auch eine frühere Stufe)
+      if (kleiderState(k) !== 'owned' || !D.wear(save, k.id)) return;
+      LF.persist();
+      LF.sound('tap');
+      LF.buzz(10);
+      render();
+      renderKleider(true);
+      LF.toast('Du trägst jetzt: ' + k.wear + '.');
+      return;
+    }
+    if (!e.target.closest('[data-kbuy]') || kleiderState(k) !== 'open') return;
+    let name;
+    if (k.look) {
+      if (!D.buyLook(save, k.look)) return;
+      name = k.name;
+    } else {
+      const g = D.good(k.good);
+      if (!D.buy(save, g)) return;
+      name = g.name;
+    }
     LF.persist();
     LF.sound('buy');
     LF.buzz(20);
     render();   // Lager im Hintergrund auffrischen: Figur, Reihen, Münzen
     renderKleider(true);
-    LF.toast(g.name + ' gekauft.' + (isoLevel() === k.id ? ' Deine Figur trägt es.' : ''));
+    LF.toast(name + ' gekauft.' + (isoLevel() === k.id ? ' Deine Figur trägt es.' : ''));
   });
   $('kleiderClose').addEventListener('click', () => $('kleiderDialog').close());
 

@@ -512,6 +512,8 @@
     if (D.goodState(s, g) !== 'open' || s.coins < price) return null;
     s.coins -= price;
     s.owned[g.id] = true;
+    // Neue Kleidung (Stufe) kaufen heißt: sie anziehen (wear = null: die höchste gekaufte Stufe, wie früher).
+    if (g.id === 'kleidung' || g.id === 'fein' || g.id === 'tasche' || g.id === 'schirm') s.wear = null;
     // Die Punkte der Brille sind nach dem Kauf aus; man schaltet sie im Rätsel selbst ein.
     if (g.id === 'punkte') s.autoMarks = false;
     const res = { goal: g.kind === 'goal', from: s.chapter || 1, days: D.chapterDays(s) };
@@ -524,6 +526,45 @@
       }
     }
     return res;
+  };
+
+  // ---------- Looks und getragene Kleidung (09.12.2026, Spieler: „Mützen, Jacken oder Farben … dann erstell diese mit banana 3“) ----------
+  // Die Stufen der Kleidung (alt → sauber → fein → tasche → schirm) kommen aus den Gütern. Dazu sechs Looks nur zum Schönsein (kein Vorteil, nur Münzen);
+  // Bilder img/iso/figur_<n>_<id>.webp (neun Figuren je Look). Was die Figur trägt, steht in `wear`: null = die höchste gekaufte Stufe (wie früher),
+  // sonst eine Stufe oder ein gekaufter Look. Preise etwa zwei bis drei Arbeitstage des Kapitels (Einnahmen Kapitel 2 bis 5: 54, 137, 306, 556 je Tag).
+  D.STAGES = ['alt', 'sauber', 'fein', 'tasche', 'schirm'];
+  D.STAGE_GOOD = { sauber: 'kleidung', fein: 'fein', tasche: 'tasche', schirm: 'schirm' };
+  D.LOOKS = [
+    { id: 'muetze', name: 'Strickmütze', price: 90, ch: 2, text: 'Dicke Wolle mit einer kleinen Bommel. Die Ohren bleiben warm.' },
+    { id: 'regen', name: 'Regenmantel', price: 140, ch: 2, text: 'Wasserdicht, mit Kapuze und glänzenden Gummistiefeln. Regen darf kommen.' },
+    { id: 'sommer', name: 'Sommerlook', price: 260, ch: 3, text: 'Strohhut und luftiges Leinenhemd. Fast wie Urlaub.' },
+    { id: 'leder', name: 'Lederjacke', price: 380, ch: 3, text: 'Schwarzes Leder mit silbernem Reißverschluss. Wer sie trägt, wirkt cool.' },
+    { id: 'winter', name: 'Wintermantel', price: 700, ch: 4, text: 'Dick und lang, mit weichem Kragen. Hier friert niemand.' },
+    { id: 'fest', name: 'Festanzug', price: 1200, ch: 5, text: 'Dunkelblau mit Weste und Fliege, für die großen Anlässe.' },
+  ];
+  // Größenfaktor je Figur und Look (Mützen und Hüte machen das Bild höher; die Körpergröße bleibt gleich). Erzeugt von tools/kleider_bauen.js.
+  D.LOOK_S = {"1":{"muetze":[1.0343,0],"regen":[1,0],"sommer":[1.0186,0.0084],"leder":[1,0.0017],"winter":[1,0.0017],"fest":[1,0]},"2":{"muetze":[1.0843,0.0016],"regen":[1,0.0005],"sommer":[1.0357,0.0356],"leder":[1,0],"winter":[1,0],"fest":[1,0]},"3":{"fest":[1.01,0],"muetze":[1.0214,0.0001],"regen":[1,0],"sommer":[1.0071,0.0028],"leder":[1,0.0006],"winter":[1.0014,0.0028]},"4":{"leder":[1,0],"muetze":[1.0643,0.0003],"regen":[1,0.002],"sommer":[1.0357,0.0497],"winter":[1,0.0025],"fest":[1,0.0003]},"5":{"muetze":[1.0471,0],"regen":[1,0],"sommer":[1.0229,0.0255],"leder":[1,0],"winter":[1,0],"fest":[1.0014,0]},"6":{"muetze":[1.0614,0.0013],"regen":[1,0.0069],"sommer":[1.0314,0.0467],"leder":[1,0.0007],"winter":[1,0.0001],"fest":[1,0]},"7":{"muetze":[1.04,0],"regen":[1,0.0012],"sommer":[1.0343,0.032],"leder":[1,0],"winter":[1,0.0029],"fest":[1,0]},"8":{"muetze":[1.0371,0],"regen":[1,0],"sommer":[1.0186,0.0409],"leder":[1,0],"winter":[1,0.0025],"fest":[1,0]},"9":{"muetze":[1.0486,0.0012],"regen":[1,0],"sommer":[1.02,0.0114],"leder":[1,0],"winter":[1,0],"fest":[1,0]}}; // KLEIDER_S
+  D.look = (id) => D.LOOKS.find((l) => l.id === id) || null;
+  D.hasLook = (s, id) => !!(s.looks && s.looks[id]);
+  D.stageOwned = (s, id) => id === 'alt' || !!(D.STAGE_GOOD[id] && s.owned[D.STAGE_GOOD[id]]);
+  D.topStage = (s) => (s.owned.fein && s.owned.tasche ? (s.owned.schirm ? 'schirm' : 'tasche') : s.owned.fein ? 'fein' : s.owned.kleidung ? 'sauber' : 'alt');
+  // Gehört dir das? (Stufe oder Look)
+  D.ownsWear = (s, id) => (D.STAGES.indexOf(id) >= 0 ? D.stageOwned(s, id) : !!D.look(id) && D.hasLook(s, id));
+  // Was die Figur gerade trägt: die gewählte Kleidung, wenn sie dir gehört, sonst die höchste gekaufte Stufe.
+  D.worn = (s) => (s.wear && D.ownsWear(s, s.wear) ? s.wear : D.topStage(s));
+  D.wear = function (s, id) {
+    if (!D.ownsWear(s, id)) return false;
+    s.wear = id;
+    return true;
+  };
+  // Zustand eines Looks: owned (gehört dir), soon (kommt in einem späteren Kapitel), open (kaufbar)
+  D.lookState = (s, l) => (D.hasLook(s, l.id) ? 'owned' : l.ch > (s.chapter || 1) ? 'soon' : 'open');
+  D.buyLook = function (s, l) {
+    if (D.lookState(s, l) !== 'open' || s.coins < l.price) return null;
+    s.coins -= l.price;
+    s.looks = Object.assign({}, s.looks, { [l.id]: true });
+    s.wear = l.id;
+    return { id: l.id, price: l.price };
   };
 
   // ---------- Geschichte ----------

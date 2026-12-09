@@ -813,3 +813,22 @@ body[data-zeit="morgen"] #home .eyebrow, body[data-zeit="abend"] #home .eyebrow 
 #buyDialog .up-step.next .up-thumb { opacity: 0.88; }
 #buyDialog .up-chev { flex: none; width: 9px; height: 14px; margin: 0 1px 14px; background: var(--ink); opacity: 0.45; clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); }
 #buyDialog .up-level { margin: -2px 0 10px; text-align: center; font-size: 13px; font-weight: 800; color: var(--gold-text); }
+
+/* ===== 09.12.2026: Looks im Kleiderschrank (Spieler: mehr Auswahl beim Einkleiden, frei wählen, was die Figur trägt) ===== */
+/* Bühne: Looks haben höhere Bilder (Mützen, Hüte); --km = größte Bildhöhe dieser Figur, damit die Bühne beim Anprobieren nicht springt. */
+.kl-fig { height: calc(198px * var(--km, 1) + 16px); }
+.kl-head { margin: 12px 2px 0; font: 800 12px/1.2 var(--round); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.kl-head span { margin-left: 5px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.kl-head + .kl-strip { margin: 6px 0 4px; }
+.kl-chip.worn { box-shadow: 0 3px 0 var(--ink), 0 0 0 2.5px var(--leaf); }
+.kl-looks .kl-chip { aspect-ratio: 1 / 1.22; }
+.kl-looks .kl-tag { gap: 1px; padding: 1px 4px 1px 2px; font-size: 10.5px; }
+.kl-looks .kl-tag .coin { width: 9px; height: 9px; }
+@media (max-width: 350px) {
+  .kl-fig { height: calc(124px * var(--km, 1) + 10px); }
+  .kl-looks { gap: 5px; }
+  .kl-looks .kl-tag { padding: 0 3px 0 1px; font-size: 9.5px; }
+  .kl-looks .kl-tag .coin { width: 7px; height: 7px; }
+}
+/* Rätsel: Looks mit Hutkrempe sind rechts breiter; --ov (in Standhöhen) holt den Hund wieder heran. */
+#play .wb-fig { margin-right: calc(var(--fb) * var(--ov, 0) * -1); }

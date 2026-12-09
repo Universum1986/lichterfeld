@@ -19,6 +19,8 @@
     shifts: {},       // job-id -> Zahl geschaffter Schichten
     xpBonus: {},      // job-id -> zusätzliche Erfahrung (Stehlampe: Erfahrung zählt doppelt)
     up: {},           // Aufwertungen (09.12.2026): besitz-id -> Stufe 2 oder 3 (fehlt = Stufe 1); alte Spielstände ohne dieses Feld laufen weiter
+    looks: {},        // gekaufte Looks (09.12.2026): look-id -> true (Strickmütze, Regenmantel, …); alte Spielstände ohne dieses Feld laufen weiter
+    wear: null,       // was die Figur trägt: null = die höchste gekaufte Stufe, sonst eine Stufe (alt, sauber, fein, tasche, schirm) oder ein gekaufter Look
     chapter: 1,       // Kapitel 1..5 (Brücke, Bruchbude, Wohnung, Haus, Villa)
     chapterDay: 1,    // Tag, an dem das laufende Kapitel begann
     outside: false,   // ab Kapitel 2: Szene zeigt das Haus von außen statt den Raum
@@ -44,6 +46,8 @@
   save.stats = Object.assign({}, defaults.stats, save.stats);
   save.xpBonus = Object.assign({}, save.xpBonus);
   save.up = Object.assign({}, save.up);
+  save.looks = Object.assign({}, save.looks);
+  if (typeof save.wear !== 'string') save.wear = null;
   save.finds = Object.assign({}, save.finds);
   // Spielstände von vor Kapitel 2 kennen kein Kapitel: mit Zimmer geht es in Kapitel 2 weiter.
   if (!stored || typeof stored !== 'object' || !(stored.chapter >= 1 && stored.chapter <= 5)) {
