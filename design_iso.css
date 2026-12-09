@@ -463,12 +463,12 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 .win-notes { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .win-notes:empty { display: none; }
 .win-notes li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: var(--cream-2); border: 2px solid var(--ink-soft); text-align: left; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--text); }
-.win-notes li.daily { background: #fff1c9; border-color: var(--ink); color: var(--gold-text); }
-.win-notes li.daily::before { content: "★"; color: var(--gold); text-shadow: 0 1px 0 var(--ink); flex: none; }
-.win-notes li.up { background: #e7f1d2; border-color: var(--leaf-deep); color: var(--leaf-deep); }
-.win-notes li.up::before { content: "▲"; flex: none; }
-.win-notes li.find img { width: 34px; height: 34px; object-fit: contain; flex: none; margin: -4px 0; }
-.win-notes li.plain { background: none; border: 0; padding: 0; justify-content: center; text-align: center; font-weight: 600; font-size: 13.5px; color: var(--muted); }
+.win-notes li.n-daily { background: #fff1c9; border-color: var(--ink); color: var(--gold-text); }
+.win-notes li.n-daily::before { content: "★"; color: var(--gold); text-shadow: 0 1px 0 var(--ink); flex: none; }
+.win-notes li.n-up { background: #e7f1d2; border-color: var(--leaf-deep); color: var(--leaf-deep); }
+.win-notes li.n-up::before { content: "▲"; flex: none; }
+.win-notes li.n-find img { width: 34px; height: 34px; object-fit: contain; flex: none; margin: -4px 0; }
+.win-notes li.n-plain { background: none; border: 0; padding: 0; justify-content: center; text-align: center; font-weight: 600; font-size: 13.5px; color: var(--muted); }
 /* Kurze Bildschirme (z. B. 640 px hoch): Bühne und Sterne etwas kleiner, damit das Fenster ohne Scrollen passt */
 @media (max-height: 700px) {
   .win-stage { height: 128px; margin-bottom: 8px; }
@@ -483,4 +483,87 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 @media (prefers-reduced-motion: reduce) {
   #play .wb-fig, #play .wb-dog, .win-rays, .win-thing, .win-fig, .win-dog, .win-stage .sp, .win-stage .coin.rain { animation: none !important; }
   .win-stage .sp { display: none; }
+}
+
+/* ---------- 09.12.2026: Lager ordnen (Design-Analyse, Änderung 3; Spieler: „mach lager weiter“) ----------
+   Vorher: Bild, zwei Balken, Satzzeile, Zielkarte, Tagesaufgabe, Fundstücke, dann erst Essen: alles gleiche Creme-Karten, Essen unter dem Bildschirmrand.
+   Jetzt: Bild mit Ringen (Satt, Kraft) und der Zielkarte als Hauptkarte; darunter Essen, Tagesband, Fundstücke, Kaufen. */
+.hero { position: relative; }
+.hud { position: absolute; top: 12px; left: 12px; z-index: 4; display: flex; flex-direction: column; gap: 8px; }
+.ring {
+  --p: 60; --ring: var(--leaf);
+  position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: conic-gradient(var(--ring) calc(var(--p) * 1%), rgba(74, 47, 28, 0.22) 0);
+  border: 2.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); color: var(--text);
+}
+.ring::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--cream); }
+.ring > * { position: relative; }
+.ring .ico { width: 17px; height: 17px; }
+.ring b { font: 800 14px/1 var(--round); font-variant-numeric: tabular-nums; }
+#needKraft.ring { --ring: var(--sky); }
+.ring:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.ring.warn, #needKraft.ring.warn { --ring: var(--bad); animation: ringWarn 1.4s ease-in-out infinite; }
+.ring.warn::before { background: #fbe1d6; }
+.ring.warn b { color: var(--bad); }
+@keyframes ringWarn { 50% { scale: 1.08; } }
+
+/* Zielkarte: liegt mit der oberen Kante über dem Bild; links das Bild des Ziels, daneben Titel und dicker Balken mit Marken bei 25, 50, 75 % */
+.hero .goal {
+  position: relative; z-index: 3; width: auto; margin: -30px 8px 0;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px;
+  background: var(--cream); border: var(--edge); border-radius: 20px;
+  box-shadow: 0 5px 0 var(--ink), 0 12px 20px rgba(60, 44, 20, 0.18);
+  text-align: left; color: var(--text);
+}
+.hero .goal:not(:disabled):active { transform: translateY(2px); box-shadow: 0 3px 0 var(--ink), 0 8px 14px rgba(60, 44, 20, 0.16); }
+.hero .goal.static { margin-top: 12px; }
+.goal-pic { flex: none; width: 66px; height: 66px; border-radius: 14px; overflow: hidden; border: 2.5px solid var(--ink); background: var(--cream-3); box-shadow: 0 2px 0 var(--ink); }
+.goal-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.goal-kicker { font: 800 10.5px/1.1 var(--round); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goal-title { font: 800 17px/1.15 var(--round); color: var(--text); }
+.goal-meter { position: relative; display: block; height: 20px; margin-top: 2px; border-radius: 10px; overflow: hidden; background: var(--cream-3); box-shadow: inset 0 0 0 2px var(--ink); }
+.goal-meter i {
+  position: absolute; inset: 0 auto 0 0; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--ink);
+  background: linear-gradient(180deg, #f6cf72, var(--gold) 55%, #d9962f); transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.goal-meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(74, 47, 28, 0.32) calc(25% - 1px) 25%); }
+.goal-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.goal-num { flex: none; font: 800 13px/1.25 var(--round); font-variant-numeric: tabular-nums; color: var(--gold-text); }
+.hero .goal small { min-width: 0; font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--muted); }
+.hero .goal.ready { background: #fff4d6; animation: goalReady 2.2s ease-in-out infinite; }
+.hero .goal.ready small { color: var(--leaf-deep); font-weight: 800; }
+@keyframes goalReady { 50% { box-shadow: 0 5px 0 var(--ink), 0 0 0 5px rgba(240, 194, 94, 0.6), 0 12px 20px rgba(60, 44, 20, 0.18); } }
+
+/* Satzzeile unter dem Bild: nur so hoch wie ihr Text (vorher immer 2,6 Zeilen reserviert) */
+.mood { min-height: 0; margin: 0 6px; font-size: 14px; }
+
+/* Tagesaufgabe: schmales, flaches Band mit gestricheltem Rand (Eintrittskarte), nicht noch eine Karte */
+.daily { gap: 10px; padding: 7px 10px 7px 8px; background: #fff1c9; border: 2px dashed var(--ink); border-radius: 16px; box-shadow: none; }
+.daily-mark { width: 32px; height: 32px; font-size: 16px; }
+.daily-body { flex: 1; }
+.daily-body small { font: 800 10px/1.1 var(--round); letter-spacing: 0.09em; text-transform: uppercase; color: var(--gold-text); }
+.daily-body b { font: 800 14px/1.2 var(--round); color: var(--text); }
+.daily-pay { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--cream); border: 2px solid var(--ink); font: 800 14px/1 var(--round); color: var(--gold-text); }
+.daily.done { background: #e7f1d2; border-style: solid; border-color: var(--leaf-deep); }
+.daily.done .daily-pay { color: var(--leaf-deep); border-color: var(--leaf-deep); background: #f4fae8; font-size: 12.5px; }
+
+/* Fundstücke: eine Zeile mit Zahl und sechs Plätzen */
+.finds { flex-wrap: nowrap; justify-content: space-between; gap: 8px; padding: 7px 10px 7px 12px; }
+.finds-title { flex: none; }
+.finds-title b { font-size: 14px; }
+.finds-title small { font-size: 12px; }
+.finds-row { gap: 4px; flex: 1 1 auto; min-width: 0; justify-content: flex-end; align-items: center; }
+.slot { flex: 0 1 33px; width: auto; height: auto; min-width: 0; aspect-ratio: 1 / 1; font-size: 14px; overflow: hidden; } /* schrumpft auf sehr schmalen Handys (320 px) */
+.finds.full { background: #fff4d6; }
+
+/* Reihen: erste Karte nicht am Bildschirmrand (Scroll-Einrasten schob sie auf x = 0), Bank und Firma nebeneinander statt zum Wischen */
+.shop { scroll-padding-inline: 14px; }
+#moneyRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; overflow: visible; margin: 0; padding: 2px 2px 6px; scroll-snap-type: none; }
+#moneyRow .card.small { min-width: 0; padding: 9px 10px; gap: 9px; }
+#moneyRow .card-thumb { width: 48px; height: 48px; }
+#moneyRow .card-name, #moneyRow .card-fx { white-space: normal; }
+@media (prefers-reduced-motion: reduce) {
+  .ring.warn, .hero .goal.ready { animation: none; }
 }

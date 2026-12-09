@@ -619,29 +619,47 @@
   }
 
   // ---------- Startbildschirm ----------
+  // Satt und Kraft als Ringe im Bild (09.12.2026): --p füllt den Ring, die Zahl steht in der Mitte.
   function setNeed(id, value, warn) {
     const el = $(id);
     el.classList.toggle('warn', warn);
-    el.querySelector('i').style.width = value + '%';
+    el.style.setProperty('--p', value);
     el.querySelector('b').textContent = value;
+    el.setAttribute('aria-label', (id === 'needSatt' ? 'Satt ' : 'Kraft ') + value + ' von 100');
   }
 
+  // Zielkarte (09.12.2026, „Lager ordnen“): Hauptkarte unter dem Bild mit Bild des Ziels, dickem Balken und Marken.
+  // Ein Tipp öffnet das Kauf-Fenster des Ziels (wie die Karte in der Reihe „Vorankommen“ / „Zuhause“).
   function renderGoal() {
     const goal = $('goal');
     const ch = chapterNo();
-    if (ch === 1) {
-      const pct = Math.min(100, Math.round((save.coins / 250) * 100));
-      goal.innerHTML = '<span class="goal-text"><b>Kapitel 1: Raus von der Straße</b><small>Kaution fürs Zimmer: ' + Math.min(save.coins, 250) + ' von 250 Münzen</small><span class="bar"><i style="width:' + pct + '%"></i></span></span>';
+    goal.classList.remove('ready', 'static');
+    delete goal.dataset.good;
+    if (ch > 1 && save.flags.finale) {
+      goal.classList.add('static');
+      goal.disabled = true;
+      goal.innerHTML = '<span class="goal-main"><b class="goal-title">Lichterfeld ist hell</b><small>Du hast das Licht weitergegeben. Unter der Brücke brennt eine Kerze, und am Markt steht eine Tür offen. Arbeite, wohne, lebe, so lange du magst.</small></span>';
       return;
     }
+    goal.disabled = false;
     const C = D.chapter(save);
-    if (save.flags.finale) {
-      goal.innerHTML = '<span class="goal-text"><b>Lichterfeld ist hell</b><small>Du hast das Licht weitergegeben. Unter der Brücke brennt eine Kerze, und am Markt steht eine Tür offen. Arbeite, wohne, lebe, so lange du magst.</small></span>';
-      return;
-    }
-    const g = C.goal;
-    const pct = Math.min(100, Math.round((save.coins / g.price) * 100));
-    goal.innerHTML = '<span class="goal-text"><b>Kapitel ' + ch + ': ' + C.title + '</b><small>' + g.name + ': ' + Math.min(save.coins, g.price) + ' von ' + g.price + ' Münzen · Eingerichtet: ' + D.homeStage(save) + ' von ' + C.furnish.length + '</small><span class="bar"><i style="width:' + pct + '%"></i></span></span>';
+    const g = ch === 1 ? D.good('zimmer') : C.goal;
+    const price = D.price(save, g);
+    const st = D.goodState(save, g);
+    const ready = st === 'open' && save.coins >= price;
+    const left = price - save.coins;
+    const pct = Math.max(0, Math.min(100, Math.round((save.coins / price) * 100)));
+    let sub;
+    if (ready) sub = 'Genug Münzen! Tippe zum Kaufen.';
+    else if (st === 'later') sub = (left > 0 ? 'Noch ' + left + ' Münzen und erst ' : 'Erst ') + '„' + D.prevOf(g).name + '“ kaufen';
+    else sub = 'Noch ' + left + ' Münzen';
+    goal.dataset.good = g.id;
+    goal.classList.toggle('ready', ready);
+    goal.innerHTML = '<span class="goal-pic"><img src="' + isoAussenSrc(AUSSEN[ch]) + '" alt="" draggable="false" onerror="this.remove()"></span>' +
+      '<span class="goal-main"><span class="goal-kicker">Kapitel ' + ch + ' · ' + (ch === 1 ? 'Raus von der Straße' : C.title) + '</span>' +
+      '<b class="goal-title">' + g.name + '</b>' +
+      '<span class="goal-meter" role="img" aria-label="' + Math.min(save.coins, price) + ' von ' + price + ' Münzen"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="goal-foot"><small>' + sub + '</small>' + (ready ? '' : '<b class="goal-num">' + Math.min(save.coins, price) + ' / ' + price + '</b>') + '</span></span>';
   }
 
   // ---------- Bilder auf den Ladenkarten ----------
@@ -740,7 +758,8 @@
       '<span class="card-body"><span class="card-name">' + f.name + '</span><span class="card-fx">Satt +' + f.satt + (f.kraft ? ' · Kraft +' + f.kraft : '') + '</span>' +
       '<span class="card-price"><i class="coin sm"></i>' + f.price + '</span></span></button>').join('');
 
-    $('goodsTitle').textContent = ch === 1 ? 'Vorankommen' : 'Zuhause';
+    // Ab Kapitel 2 steht der Stand der Einrichtung in der Überschrift der Reihe (früher in der Zielkarte).
+    $('goodsTitle').textContent = ch === 1 ? 'Vorankommen' : 'Zuhause · ' + D.homeStage(save) + ' von ' + D.chapter(save).furnish.length + ' eingerichtet';
     $('goodsRow').innerHTML = D.shop(save).map(goodCard).join('');
 
     const d = D.sleepDelta(save);
@@ -775,16 +794,19 @@
   function renderExtras() {
     // Heute
     const d = D.daily(save);
-    $('dailyCard').innerHTML = '<span class="daily-mark' + (d.done ? ' done' : '') + '">' + (d.done ? '✓' : '★') + '</span><span class="daily-body"><b>Heute: ' + D.dailyText(save) + '</b><small>' +
-      (d.done ? 'Geschafft! Die Belohnung hast du.' : 'Belohnung: ' + D.dailyReward(save) + ' Münzen') + '</small></span>';
+    // Schmales Band (09.12.2026): Marke, Aufgabe, Belohnung als Münzchip.
+    $('dailyCard').innerHTML = '<span class="daily-mark' + (d.done ? ' done' : '') + '">' + (d.done ? '✓' : '★') + '</span>' +
+      '<span class="daily-body"><small>Tagesaufgabe</small><b>' + D.dailyText(save) + '</b></span>' +
+      '<span class="daily-pay">' + (d.done ? 'geschafft' : '<i class="coin sm"></i>+' + D.dailyReward(save)) + '</span>';
     $('dailyCard').classList.toggle('done', d.done);
     // Fundstücke (nur Kapitel 1)
     const fc = $('findsCard');
     const n = D.findCount(save);
     fc.hidden = chapterNo() !== 1;
     if (!fc.hidden) {
-      if (n >= D.FINDS.length) fc.innerHTML = '<span class="finds-title"><b>Album voll</b><small>Alle 6 Fundstücke vom Fluss gesammelt.</small></span>';
-      else fc.innerHTML = '<span class="finds-title"><b>Fundstücke am Fluss</b><small>' + n + ' von ' + D.FINDS.length + ' gefunden. Nach einer Schicht liegt manchmal etwas am Ufer.</small></span><span class="finds-row">' +
+      // Eine Zeile (09.12.2026): Titel mit Zahl und die sechs Plätze; der Hinweis „Nach einer Schicht liegt manchmal etwas am Ufer“ kommt beim Antippen.
+      fc.classList.toggle('full', n >= D.FINDS.length);
+      fc.innerHTML = '<span class="finds-title"><b>' + (n >= D.FINDS.length ? 'Album voll' : 'Fundstücke') + '</b><small>' + n + ' von ' + D.FINDS.length + '</small></span><span class="finds-row">' +
         D.FINDS.map((f) => save.finds[f.id]
           ? '<button class="slot on" data-find="' + f.id + '" style="--c:' + f.color + '" aria-label="' + f.name + '"><b>' + f.letter + '</b><img src="img/iso/fund_' + f.id + '.webp" alt="" draggable="false" onload="this.parentNode.classList.add(\'has-img\')" onerror="this.remove()"></button>'
           : '<span class="slot" aria-label="noch nicht gefunden"><b>?</b></span>').join('') + '</span>';
@@ -808,7 +830,18 @@
   $('findsCard').addEventListener('click', (e) => {
     const b = e.target.closest('[data-find]');
     const f = b && D.FINDS.find((x) => x.id === b.dataset.find);
-    if (f) { LF.sound('tap'); LF.toast(f.name + ': ' + f.text); }
+    LF.sound('tap');
+    if (f) LF.toast(f.name + ': ' + f.text);
+    else LF.toast('Nach einer Schicht liegt manchmal etwas am Ufer. Sechs Fundstücke füllen das Album.');
+  });
+  // Ringe: Zahl und Erklärung zum Antippen (die Wörter „Satt“ und „Kraft“ stehen nicht mehr im Bild).
+  $('needSatt').addEventListener('click', () => {
+    LF.sound('tap');
+    LF.toast('Satt: ' + save.satt + ' von 100. Über Nacht sinkt es um ' + hungerPerNight() + ', mit Essen steigt es wieder.');
+  });
+  $('needKraft').addEventListener('click', () => {
+    LF.sound('tap');
+    LF.toast('Kraft: ' + save.kraft + ' von 100. Schlafen füllt sie auf; unter ' + TIRED_BELOW + ' gibt es nur drei Viertel vom Lohn.');
   });
   $('moneyRow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-open]');
@@ -975,11 +1008,8 @@
     if (!out.length) out.push(['✨', 'Macht dein Zuhause schöner']);
     return out;
   }
-  $('goodsRow').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-good]');
-    if (!b) return;
-    const g = D.good(b.dataset.good);
-    if (!g) return;
+  // Kauf-Fenster für ein Gut öffnen; auch von der Zielkarte oben aus (09.12.2026).
+  function openBuy(g) {
     buying = g;
     const st = D.goodState(save, g);
     const missing = D.price(save, g) - save.coins;
@@ -997,6 +1027,15 @@
     $('buyOwned').hidden = st === 'open';
     LF.sound('tap');
     buy.showModal();
+  }
+  $('goodsRow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-good]');
+    const g = b && D.good(b.dataset.good);
+    if (g) openBuy(g);
+  });
+  $('goal').addEventListener('click', () => {
+    const g = $('goal').dataset.good && D.good($('goal').dataset.good);
+    if (g) openBuy(g);
   });
   $('buyClose').addEventListener('click', () => buy.close());
   $('buyBtn').addEventListener('click', () => {

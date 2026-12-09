@@ -29,20 +29,23 @@
       </div>
     </header>
 
-    <div class="scene" id="scene"></div>
-
-    <div class="needs">
-      <div class="need" id="needSatt"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.2 1.2-1.6 1.2-3M12 7.5c0-1.2 1.2-1.6 1.2-3M16 7.5c0-1.2 1.2-1.6 1.2-3"/></svg>Satt</span><span class="bar"><i></i></span><b>60</b></div>
-      <div class="need" id="needKraft"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M13.5 2 4.5 13.5h6.5L10 22l9.5-12h-7z"/></svg>Kraft</span><span class="bar"><i></i></span><b>60</b></div>
+    <!-- Lager (09.12.2026, „Lager ordnen“): Szene, Anzeigen (Ringe) und Zielkarte bilden einen Block; darunter zuerst Essen,
+         dann Tagesaufgabe und Fundstücke, dann Kaufen. Die Ringe zeigen Satt und Kraft im Bild (früher zwei Zeilen unter dem Bild). -->
+    <div class="hero">
+      <div class="scene" id="scene"></div>
+      <div class="hud">
+        <button class="ring" id="needSatt" type="button" aria-label="Satt"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.2 1.2-1.6 1.2-3M12 7.5c0-1.2 1.2-1.6 1.2-3M16 7.5c0-1.2 1.2-1.6 1.2-3"/></svg><b>60</b></button>
+        <button class="ring" id="needKraft" type="button" aria-label="Kraft"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M13.5 2 4.5 13.5h6.5L10 22l9.5-12h-7z"/></svg><b>60</b></button>
+      </div>
+      <button class="goal" id="goal" type="button"></button>
     </div>
     <p class="mood" id="mood" aria-live="polite"></p>
 
-    <div class="goal" id="goal"></div>
-    <div class="daily" id="dailyCard"></div>
-    <div class="finds" id="findsCard" hidden></div>
-
     <h3 class="row-title">Essen</h3>
     <div class="shop" id="foodRow"></div>
+
+    <div class="daily" id="dailyCard"></div>
+    <div class="finds" id="findsCard" hidden></div>
 
     <h3 class="row-title" id="goodsTitle">Vorankommen</h3>
     <div class="shop" id="goodsRow"></div>

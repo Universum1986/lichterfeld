@@ -564,7 +564,7 @@
     ul.textContent = '';
     list.forEach((n) => {
       const li = document.createElement('li');
-      li.className = n.kind;
+      li.className = 'n-' + n.kind; // eigene Namen, damit .daily (Tagesaufgabe im Lager) nicht auf die Hinweise wirkt
       if (n.img) {
         const im = document.createElement('img');
         im.src = n.img; im.alt = ''; im.draggable = false;
