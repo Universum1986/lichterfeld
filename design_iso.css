@@ -301,7 +301,6 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 .bank-big b { font-size: 24px; font-family: var(--round); }
 .bank-big small { font-size: 12.5px; color: var(--muted); }
 .bank-btns { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.bank-btns span { flex: none; width: 70px; font-size: 13px; font-weight: 800; color: var(--muted); }
 .bank-btns button, .share-btns button, .firm-opt > button { flex: 1; min-height: 38px; padding: 0 8px; border-radius: 12px; background: var(--cream); border: var(--edge); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 14px; color: var(--text); }
 .bank-btns button:active:not(:disabled), .share-btns button:active:not(:disabled), .firm-opt > button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .bank-btns button:disabled, .share-btns button:disabled, .firm-opt > button:disabled { opacity: 0.45; box-shadow: none; }
@@ -566,4 +565,84 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 #moneyRow .card-name, #moneyRow .card-fx { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {
   .ring.warn, .hero .goal.ready { animation: none; }
+}
+
+/* ---------- 09.12.2026: Höhepunkte mit Bild (Änderung 4 der Design-Analyse) ----------
+   Kapitelstart mit Außenansicht, Jobliste mit Job-Ding, Bank mit Sparschwein, Firma-Auswahl mit großen Bildern. */
+
+/* Kapitelstart und andere Geschichten mit Bild: Bild füllt die Breite, Höhe wächst mit dem Bildschirm (nie mehr als 29 % der Höhe) */
+#storyDialog { max-height: 92vh; max-height: 92dvh; overflow-y: auto; padding-bottom: 0; }
+.story-pic { aspect-ratio: auto; height: 212px; height: min(212px, 26dvh); object-fit: cover; object-position: 50% 34%; border-radius: 16px; box-shadow: 0 4px 0 var(--ink); margin-bottom: 14px; }
+.story-kicker { margin: 0 0 2px; font: 800 12px/1.1 var(--round); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-text); }
+.story-kicker[hidden] { display: none; }
+#storyDialog.has-pic h2 { margin-top: 0; }
+#storyDialog .story-options { position: sticky; bottom: 0; z-index: 2; padding: 12px 0 20px; background: linear-gradient(to top, #fbf1dc 86%, rgba(251, 241, 220, 0)); }
+
+/* Jobliste: Job-Ding links, Lohn als Münzchip rechts, Brettgröße als kleines Brett */
+.job { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 9px 11px 9px 9px; }
+.job-pic { width: 52px; height: 52px; border-radius: 14px; background: var(--cream-3); border: 2px solid var(--ink); display: grid; place-items: center; overflow: hidden; }
+.job-pic img { width: 84%; height: 84%; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(74, 47, 28, 0.25)); }
+.job:disabled .job-pic { background: transparent; border-style: dashed; border-color: var(--lip); }
+.job:disabled .job-pic img { filter: grayscale(1); opacity: 0.45; }
+.job-main small { font-size: 12.5px; line-height: 1.3; }
+.job-meta { font-weight: 800; color: var(--leaf-deep); }
+.job-pay { align-items: flex-end; gap: 5px; }
+.job-pay .pay-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 7px; border-radius: 999px; background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); font: 800 14px/1 var(--round); color: var(--gold-text); }
+.job:disabled .pay-chip { box-shadow: none; border-color: var(--lip); color: var(--faint); }
+.job-size { display: inline-flex; align-items: center; gap: 5px; font: 800 12px/1 var(--round); color: var(--muted); }
+.job-kraft { font-size: 11.5px; line-height: 1; }
+.mini-board {
+  display: inline-block; width: 17px; height: 17px; border: 1.5px solid var(--ink); border-radius: 3px; background-color: var(--cream-3);
+  background-image: linear-gradient(var(--ink-soft) 1px, transparent 1px), linear-gradient(90deg, var(--ink-soft) 1px, transparent 1px);
+  background-size: calc(100% / var(--n, 5)) calc(100% / var(--n, 5));
+}
+#jobDialog { padding-bottom: 0; }
+#jobDialog .ghost { position: sticky; bottom: 0; z-index: 2; margin-top: 0; min-height: 0; padding: 14px 0 18px; background: linear-gradient(to top, #fbf1dc 86%, rgba(251, 241, 220, 0)); }
+
+/* Bank: Sparschwein neben dem Stand, „420 Münzen“ in einer Zeile, Beschriftung über den Knöpfen */
+.bank-spar { padding: 12px; }
+.bank-head { display: flex; align-items: center; gap: 12px; }
+.bank-pig { flex: none; width: 72px; height: 72px; border-radius: 18px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); background: #86bb5c; }
+.bank-pig img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bank-pig.hop { animation: pigHop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes pigHop { 0% { transform: none; } 35% { transform: translateY(-9px) rotate(-6deg); } 70% { transform: translateY(0) rotate(3deg); } 100% { transform: none; } }
+.bank-head-text { min-width: 0; }
+.bank-head-text h3 { margin: 0 0 3px; }
+.bank-sum { margin: 0; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; color: var(--text); }
+.bank-sum b { font: 800 30px/1 var(--round); }
+.bank-sum span { font: 800 15px/1 var(--round); color: var(--muted); }
+.bank-note { display: block; margin: 8px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.bank-grp > span { display: block; margin: 10px 0 4px; font: 800 11.5px/1 var(--round); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.bank-btns { display: grid; grid-template-columns: 1fr 1fr 1.8fr; gap: 6px; margin-top: 0; }
+.bank-btns button { min-width: 0; padding: 0 6px; white-space: nowrap; }
+
+/* Firma: großes Bild, grüner Gründen-Knopf; beim zweiten Tippen gold */
+.firm-opt { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: 12px 0; }
+.firm-pic { grid-row: 1 / span 2; width: 96px; height: 96px; border-radius: 18px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); background: #86bb5c; display: block; }
+.firm-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.firm-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.firm-main b { font: 800 17px/1.2 var(--round); color: var(--text); }
+.firm-main small { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.firm-main .firm-lock { font-weight: 800; color: var(--terra); }
+.firm-opt > button { grid-column: 2; align-self: end; width: 100%; min-height: 42px; font-size: 15px; }
+.firm-opt > button:not(:disabled) { background: linear-gradient(180deg, var(--leaf-hi) 0%, var(--leaf) 60%, #6da23f 100%); color: #fff; text-shadow: 0 2px 0 var(--leaf-deep); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--ink); }
+.firm-opt > button:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 1px 0 var(--ink); }
+.firm-opt.armed .firm-pic { box-shadow: 0 0 0 4px var(--gold), 0 3px 0 var(--ink); }
+.firm-opt.armed > button:not(:disabled) { background: linear-gradient(180deg, #ffe49a 0%, var(--gold) 100%); color: var(--text); text-shadow: none; animation: armPulse 0.8s ease-in-out infinite alternate; }
+@keyframes armPulse { from { transform: none; } to { transform: scale(1.03); } }
+#firmaDialog .firm-big + .bank-big { align-items: center; text-align: center; }
+.firm-big img { width: 128px; height: 128px; object-fit: cover; border-radius: 22px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+/* Sehr schmale Handys (320 px): Lohn und Brettgröße unter den Text, kleinere Bilder, weniger Rand */
+@media (max-width: 350px) {
+  #jobDialog, #bankDialog, #firmaDialog, #storyDialog { padding-left: 16px; padding-right: 16px; }
+  .job { grid-template-columns: 42px minmax(0, 1fr); gap: 4px 10px; padding: 8px 10px 8px 8px; }
+  .job-pic { grid-row: 1 / span 2; width: 42px; height: 42px; border-radius: 12px; }
+  .job-pay { grid-column: 2; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+  .bank-btns { grid-template-columns: 1fr 1fr 2fr; }
+  .bank-btns button { font-size: 13px; padding: 0 4px; }
+  .firm-opt { grid-template-columns: 78px minmax(0, 1fr); gap: 8px 10px; }
+  .firm-pic { width: 78px; height: 78px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bank-pig.hop, .firm-opt.armed > button:not(:disabled) { animation: none; }
 }

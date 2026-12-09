@@ -21,17 +21,23 @@
   const story = $('storyDialog');
   story.addEventListener('cancel', (e) => e.preventDefault());
 
-  function tell(title, text, options, pic) {
+  // kicker: kleine Zeile über der Überschrift (Kapitelstart: „Kapitel 3“).
+  function tell(title, text, options, pic, kicker) {
     const img = $('storyPic');
     img.hidden = !pic;
     if (pic) img.src = pic; else img.removeAttribute('src');
+    story.classList.toggle('has-pic', !!pic);
+    const kick = $('storyKicker');
+    kick.hidden = !kicker;
+    kick.textContent = kicker || '';
     $('storyTitle').textContent = title;
     $('storyText').textContent = text;
     const box = $('storyOptions');
     box.textContent = '';
     options.forEach((o) => {
       const b = document.createElement('button');
-      b.className = o.primary ? 'primary' : 'choice';
+      // Eine einzige Antwort („Los geht’s“, „Weiter“) ist der grüne Hauptknopf; echte Entscheidungen bleiben Auswahlknöpfe.
+      b.className = (o.primary || options.length === 1) ? 'primary' : 'choice';
       b.textContent = o.disabled ? o.label + ' (' + o.note + ')' : o.label;
       b.disabled = !!o.disabled;
       b.addEventListener('click', () => { LF.sound('tap'); o.pick(); });
@@ -50,7 +56,13 @@
   }
 
   function runEvent(ev, done) {
-    tell(ev.title, D.eventText(save, ev.text), D.eventOptions(save, ev).map((o) => ({
+    // Kapitelstart (09.12.2026): Außenansicht des neuen Zuhauses als Bild, „Kapitel n“ als kleine Zeile darüber.
+    // Das Bild zeigt das Zuhause des neuen Kapitels, also das Ziel des vorigen (Kapitel 3 „Die Wohnung“ = aussen_wohnung).
+    const mi = /^k(\d)_intro$/.exec(ev.id || '');
+    const pic = mi ? isoAussenSrc(AUSSEN[Number(mi[1]) - 1]) : null;
+    const kicker = mi ? 'Kapitel ' + mi[1] : '';
+    const title = mi ? ev.title.replace(/^Kapitel \d: /, '') : ev.title;
+    tell(title, D.eventText(save, ev.text), D.eventOptions(save, ev).map((o) => ({
       label: o.label,
       disabled: o.need && !o.need(save),
       note: o.needText,
@@ -59,9 +71,9 @@
         LF.clamp();
         LF.persist();
         render();
-        tell(ev.title, D.eventText(save, o.result), [{ label: 'Weiter', primary: true, pick: () => { story.close(); if (done) done(); } }]);
+        tell(title, D.eventText(save, o.result), [{ label: 'Weiter', primary: true, pick: () => { story.close(); if (done) done(); } }], pic, kicker);
       },
-    })));
+    })), pic, kicker);
   }
 
   // Seit 08.12.2026: Geschichte, dann Firmen-Erlebnis, dann kleines Erlebnis (nur Kapitel 1).
@@ -860,14 +872,17 @@
   }
   function renderBank() {
     const b = D.bank(save);
+    // Seit 09.12.2026: Sparschwein neben dem Stand, „420 Münzen“ in einer Zeile, Beschriftung über den Knöpfen (statt daneben).
     let h = '<p class="how">Anteile können steigen und fallen. Das Sparbuch ist sicher.</p>' +
-      '<section class="bank-sec"><h3>Sparbuch</h3><p class="bank-big"><b>' + b.spar + '</b> Münzen<small>Zinsen gestern: +' + b.zinsen + ' (' + Math.round(D.ZINS * 100) + ' % jede Nacht auf bis zu ' + D.ZINS_MAX + ' Münzen)</small></p>' +
-      '<div class="bank-btns"><span>Einzahlen</span>' +
+      '<section class="bank-sec bank-spar"><div class="bank-head"><span class="bank-pig">' + imgOpt('img/iso/geld_schwein.webp') + '</span>' +
+      '<div class="bank-head-text"><h3>Sparbuch</h3><p class="bank-sum"><b>' + b.spar + '</b><span>Münzen</span></p></div></div>' +
+      '<small class="bank-note">Zinsen gestern: +' + b.zinsen + ' (' + Math.round(D.ZINS * 100) + ' % jede Nacht auf bis zu ' + D.ZINS_MAX + ' Münzen)</small>' +
+      '<div class="bank-grp"><span>Einzahlen</span><div class="bank-btns">' +
       [10, 50].map((a) => '<button data-bank="dep' + a + '"' + (save.coins >= a ? '' : ' disabled') + '>+' + a + '</button>').join('') +
-      '<button data-bank="depall"' + (save.coins > D.SPAR_KEEP ? '' : ' disabled') + '>alles über ' + D.SPAR_KEEP + '</button></div>' +
-      '<div class="bank-btns"><span>Abheben</span>' +
+      '<button data-bank="depall"' + (save.coins > D.SPAR_KEEP ? '' : ' disabled') + '>alles über ' + D.SPAR_KEEP + '</button></div></div>' +
+      '<div class="bank-grp"><span>Abheben</span><div class="bank-btns">' +
       [10, 50].map((a) => '<button data-bank="wd' + a + '"' + (b.spar >= a ? '' : ' disabled') + '>' + a + '</button>').join('') +
-      '<button data-bank="wdall"' + (b.spar > 0 ? '' : ' disabled') + '>alles</button></div></section>';
+      '<button data-bank="wdall"' + (b.spar > 0 ? '' : ' disabled') + '>alles</button></div></div></section>';
     if (!D.canShares(save)) {
       h += '<section class="bank-sec"><h3>Anteile</h3><p class="how">Ab Kapitel 3 kannst du Anteile an Läden der Stadt kaufen.</p></section>';
     } else {
@@ -899,6 +914,11 @@
     LF.persist();
     renderBank();
     render();
+    // Das Sparschwein hüpft, wenn Geld rein oder raus geht (das Bild entsteht bei jedem Zeichnen neu).
+    if (a.indexOf('dep') === 0 || a.indexOf('wd') === 0) {
+      const pig = document.querySelector('#bankBody .bank-pig');
+      if (pig) pig.classList.add('hop');
+    }
   });
   $('bankClose').addEventListener('click', () => $('bankDialog').close());
 
@@ -912,8 +932,9 @@
         D.FIRMEN.map((a) => {
           const locked = a.flag && !save.flags[a.flag];
           const can = !locked && save.coins >= D.FIRMA_FOUND;
-          return '<div class="firm-opt' + (locked ? ' locked' : '') + '"><span class="share-pic">' + imgOpt('img/iso/firma_' + a.id + '.webp') + '</span><span class="share-main"><b>' + a.name + '</b><small>' + a.text + '</small>' +
-            (locked ? '<small>' + a.flagText + '</small>' : '') + '</span><button data-firma="found:' + a.id + '"' + (can ? '' : ' disabled') + '>' + (firmArmed === a.id ? 'Wirklich gründen?' : 'Gründen') + '</button></div>';
+          // Seit 09.12.2026: großes Bild (96 px), Gründen als grüner Knopf; beim zweiten Tippen gold („Wirklich gründen?“).
+          return '<div class="firm-opt' + (locked ? ' locked' : '') + (firmArmed === a.id ? ' armed' : '') + '"><span class="firm-pic">' + imgOpt('img/iso/firma_' + a.id + '.webp') + '</span><span class="firm-main"><b>' + a.name + '</b><small>' + a.text + '</small>' +
+            (locked ? '<small class="firm-lock">' + a.flagText + '</small>' : '') + '</span><button data-firma="found:' + a.id + '"' + (can ? '' : ' disabled') + '>' + (firmArmed === a.id ? 'Wirklich gründen?' : 'Gründen') + '</button></div>';
         }).join('') + (save.coins < D.FIRMA_FOUND ? '<p class="how">Dir fehlen noch ' + (D.FIRMA_FOUND - save.coins) + ' Münzen.</p>' : '');
     } else {
       const art = D.firmaArt(save), next = D.firmaNext(save);
@@ -1051,10 +1072,10 @@
     LF.bump(document.querySelector('#home .coins'));
     if (res.goal && res.from === 1) {
       tell('Ein Schlüssel', 'Die Vermieterin zählt die Kaution zweimal. Dann legt sie dir einen Schlüssel in die Hand.\n\nEin Zimmer. Eine Tür, die du abschließen kannst. Ein Bett. Du stehst lange am Fenster und siehst hinunter zur Brücke.\n\nKapitel 1 ist geschafft. Du hast ' + save.day + ' Tage gebraucht.',
-        [{ label: 'Weiter', primary: true, pick: () => story.close() }], isoAussenSrc(AUSSEN[1]));
+        [{ label: 'Weiter', primary: true, pick: () => story.close() }], isoAussenSrc(AUSSEN[1]), 'Kapitel 1 geschafft');
     } else if (res.goal && res.from < D.LAST_CHAPTER) {
       const st = D.goalStory(save, res.from, res.days);
-      tell(st.title, st.text, [{ label: 'Weiter', primary: true, pick: () => story.close() }], isoAussenSrc(AUSSEN[res.from]));
+      tell(st.title, st.text, [{ label: 'Weiter', primary: true, pick: () => story.close() }], isoAussenSrc(AUSSEN[res.from]), 'Kapitel ' + res.from + ' geschafft');
     } else if (res.goal) {
       tellSteps(D.finale(save), 0, render);
     } else {
@@ -1075,9 +1096,14 @@
       if (st === 'hidden') return '';
       const lvl = LF.jobLevel(job);
       const k = LF.shiftKraft(job);
+      // Seit 09.12.2026: Job-Ding links, Lohn als Münzchip, Brettgröße als kleines Brett mit Kraft darunter, Erfahrung unter dem Text.
       return '<button class="job"' + (st === 'locked' ? ' disabled' : '') + ' data-job="' + job.id + '">' +
-        '<span class="job-main"><b>' + job.name + '</b><small>' + (st === 'locked' ? job.needText : job.text) + '</small></span>' +
-        '<span class="job-pay"><b><i class="coin sm"></i>bis ' + LF.payFor(job, 3) + '</b><small>' + job.size + ' × ' + job.size + (k ? ' · Kraft −' + k : '') + (lvl ? ' · Erfahrung ' + lvl : '') + '</small></span></button>';
+        '<span class="job-pic">' + imgOpt('img/job_' + job.id + '.webp') + '</span>' +
+        '<span class="job-main"><b>' + job.name + '</b><small>' + (st === 'locked' ? job.needText : job.text) + '</small>' +
+        (lvl && st !== 'locked' ? '<small class="job-meta">Erfahrung ' + lvl + '</small>' : '') + '</span>' +
+        '<span class="job-pay"><b class="pay-chip"><i class="coin sm"></i>bis ' + LF.payFor(job, 3) + '</b>' +
+        '<small class="job-size"><i class="mini-board" style="--n:' + job.size + '"></i>' + job.size + ' × ' + job.size + '</small>' +
+        (k ? '<small class="job-kraft">Kraft −' + k + '</small>' : '') + '</span></button>';
     }).join('');
     $('jobNote').textContent = save.kraft < TIRED_BELOW ? 'Du bist erschöpft: heute nur drei Viertel vom Lohn. Leichtere Arbeit kostet weniger Kraft.'
       : ch >= 2 ? 'Größeres Rätsel heißt mehr Lohn, kostet aber mehr Kraft. Ohne Tipp und ohne Fehler gibt es den vollen Lohn.'
