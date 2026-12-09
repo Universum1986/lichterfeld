@@ -195,6 +195,149 @@
   D.good = (id) => byId(D.ALL_GOODS, id);
   D.chapter = (s) => D.CHAPTERS[Math.max(1, Math.min(D.LAST_CHAPTER, s.chapter | 0))];
 
+  // ---------- Aufwerten (Spieler 09.12.2026: „Inventar aufleveln, dann schaut es besser aus und bessere Stats“) ----------
+  // Jedes Ding unten gibt es in drei Stufen. Stufe 1 ist das Ding selbst (Name, Text und Wirkung stehen oben bei den Gütern); hier stehen Stufe 2 und 3:
+  // Name, Text (ohne Zahlen, die rechnet das Fenster aus) und die volle Wirkung der Stufe (ersetzt die davor, Schreibweise wie `fx` oben).
+  // Preis: Stufe 2 = 1,5 × Grundpreis, Stufe 3 = 3 × Grundpreis, auf 5 gerundet (D.upPrice). Spielstand: save.up = { id: Stufe } (fehlt = Stufe 1).
+  // Bilder: img/iso/up_<id>_<Stufe>.webp (dieselbe Zeichnung in drei Ausbaustufen, Stufe 1 bis 3).
+  // Aufwerten ist freiwillig: die Wirkung steigt je Stufe nur wenig (Kraft +1, Lohn +2 %, Morgenmünzen +2, Erfahrung +1 je Schicht, Satt −1 mehr gespart,
+  // Fahrzeug +1 bis +2), der Preis ist hoch. Es ist die Geldsenke für Spieler, die schon alles haben (Rechnung: tools/simulate.js, Abschnitt „Aufwerten“).
+  D.UP_MULT = [1.5, 3];
+  D.UPS = {
+    // Kapitel 1 (Schuhe: nur Kraft, Handy: Lohn; die Dinge selbst haben oben keine Wirkung)
+    schuhe: [
+      { name: 'Lederstiefel', fx: { kraft: 1 }, text: 'Gut genähte dunkelbraune Stiefel mit roten Schnürsenkeln. Du läufst weit, ohne müde zu werden.' },
+      { name: 'Wanderstiefel', fx: { kraft: 2 }, text: 'Hohe Stiefel mit dicken Sohlen und gepolsterten Schäften. Kein Weg ist dir mehr zu weit.' },
+    ],
+    schlafsack: [
+      { name: 'Dicker Schlafsack', fx: { kraft: 2 }, text: 'Waldgrün, dick gesteppt, mit Kapuze und Kordel. Die Kälte bleibt draußen.' },
+      { name: 'Expeditionsschlafsack', fx: { kraft: 3 }, text: 'Ein Mumienschlafsack mit Kapuze und dicken Kammern. Selbst Frost kann dir nichts mehr.' },
+    ],
+    zelt: [
+      { name: 'Großes Zelt', fx: { kraft: 2 }, text: 'Olivgrün, mit kleinem Vordach, zwei Fenstern und einer warmen Laterne. Du kannst aufrecht sitzen.' },
+      { name: 'Kabinenzelt', fx: { kraft: 4 }, text: 'Ein sandfarbenes Zelt mit Veranda, Teppich, Vorhängen und Laterne. Fast schon ein Haus.' },
+    ],
+    handy: [
+      { name: 'Neues Handy', fx: { pay: 0.03 }, text: 'Klarer Bildschirm, stabile Hülle, endlich guter Empfang. Du verpasst keinen Anruf mehr.' },
+      { name: 'Modernes Smartphone', fx: { pay: 0.06 }, text: 'Ein glattes Smartphone mit riesigem Bildschirm. Die Aufträge finden dich von allein.' },
+    ],
+    // Kapitel 2
+    k2_bett: [
+      { name: 'Eichenbett', fx: { kraft: 4 }, text: 'Ein stabiles Eichenbett mit geschnitzter Lehne, dicker Matratze und zwei Kissen. Du schläfst tiefer.' },
+      { name: 'Himmelbett', fx: { kraft: 5 }, text: 'Ein Himmelbett aus dunklem Nussholz mit Vorhängen und schwerer Steppdecke. Du wachst auf wie neu.' },
+    ],
+    k2_tisch: [
+      { name: 'Küchentisch mit Herd', fx: { hunger: -6 }, text: 'Ein fester Tisch, zwei Stühle und ein richtiger Zweiplattenherd. Es gibt öfter was Warmes.' },
+      { name: 'Küchenzeile', fx: { hunger: -7 }, text: 'Eine kleine Küche mit Kupfertöpfen, Regal und Esstisch. Ein richtiges Essen, das ewig vorhält.' },
+    ],
+    k2_lampe: [
+      { name: 'Messinglampe', fx: { xp: 2 }, text: 'Eine Stehlampe aus Messing mit Faltenschirm. Das Licht ist wärmer, du liest länger.' },
+      { name: 'Bogenlampe', fx: { xp: 3 }, text: 'Eine große Bogenlampe mit Glaskugel auf schwerem Marmorfuß. Du lernst jeden Abend dazu.' },
+    ],
+    k2_vorhang: [
+      { name: 'Wollvorhänge', fx: { kraft: 3 }, text: 'Dicke blaue Vorhänge mit Blumenmuster und zwei Pflanzen auf der Fensterbank. Es bleibt dunkel und still.' },
+      { name: 'Samtvorhänge mit Palme', fx: { kraft: 4 }, text: 'Schwere Samtvorhänge mit Quasten und eine hohe Palme. Der Morgen kann kommen, du schläfst weiter.' },
+    ],
+    k2_kette: [
+      { name: 'Bunte Lichterkette', fx: { morning: 5 }, text: 'Bunte Glühbirnen in Gold, Rosa und Blau, dreimal durch den Raum gehängt. Der Morgen fängt schön an.' },
+      { name: 'Lichtervorhang', fx: { morning: 7 }, text: 'Ein Vorhang aus hunderten winzigen goldenen Lichtern. Du gehst gern in den Tag.' },
+    ],
+    fahrrad: [
+      { name: 'Stadtrad', fx: { weg: 5 }, text: 'Himmelblau, mit Weidenkorb, Ledersattel und Lampe. Der Weg fliegt dahin.' },
+      { name: 'Reiserad', fx: { weg: 6 }, text: 'Cremefarben, mit Gepäckträger, Holzkiste voller Blumen und Chromklingel. Jeder Weg ist ein Ausflug.' },
+    ],
+    // Kapitel 3
+    k3_sofa: [
+      { name: 'Dreisitzer-Sofa', fx: { kraft: 4 }, text: 'Ein breites Sofa in warmem Blaugrün mit vier dicken Kissen und einer Decke. Hier kann man liegen.' },
+      { name: 'Chesterfield-Sofa', fx: { kraft: 5 }, text: 'Ein Chesterfield aus kastanienbraunem Leder mit Messingnieten. Du sinkst ein und bist sofort zu Hause.' },
+    ],
+    k3_regal: [
+      { name: 'Hohes Bücherregal', fx: { pay: 0.07 }, text: 'Ein hohes Eichenregal bis zur Decke, voller Bücher, mit Globus. Du lernst jeden Abend mehr.' },
+      { name: 'Bibliothek mit Leiter', fx: { pay: 0.09 }, text: 'Ein dunkles Mahagoniregal mit Rolleiter, Lederbänden und Messinglampe. Du weißt fast alles.' },
+    ],
+    k3_esstisch: [
+      { name: 'Eichentisch mit Lampe', fx: { hunger: -6 }, text: 'Ein ovaler Eichentisch, vier gepolsterte Stühle und eine Lampe mit gelbem Glas. Ihr esst gern hier.' },
+      { name: 'Festtafel', fx: { hunger: -7 }, text: 'Eine lange Tafel mit sechs Stühlen, Läufer, Kerzen und einer Kristalllampe. Jedes Essen wird ein Fest.' },
+    ],
+    k3_pflanzen: [
+      { name: 'Pflanzengruppe', fx: { pay: 0.07 }, text: 'Drei große Pflanzen auf einem Holzständer, darüber zwei Bilder. Die Wohnung atmet.' },
+      { name: 'Zimmergarten', fx: { pay: 0.09 }, text: 'Geigenfeige und Farn auf einem Stufenständer, darüber drei Bilder in Goldrahmen. Ein kleiner Garten im Haus.' },
+    ],
+    // Kapitel 4
+    k4_kamin: [
+      { name: 'Steinkamin', fx: { kraft: 4 }, text: 'Ein Kamin aus Naturstein mit Eichenbalken, Funkenschutz und Holzkorb. Das Feuer brennt ruhiger.' },
+      { name: 'Marmorkamin', fx: { kraft: 5 }, text: 'Ein weißer Marmorkamin mit Spiegel darüber, Messingzange und Kupferkorb. Das Feuer füllt den ganzen Raum.' },
+    ],
+    k4_sessel: [
+      { name: 'Samtsessel', fx: { pay: 0.07 }, text: 'Ein tiefer grüner Samtsessel mit Fußhocker auf einem dicken Teppich. Hier planst du in Ruhe.' },
+      { name: 'Ledersessel mit Prachtteppich', fx: { pay: 0.09 }, text: 'Ein gesteppter Ledersessel mit Messingnieten, Hocker und schwerem Teppich in Rot, Blau und Gold. Hier fallen die besten Entscheidungen.' },
+    ],
+    k4_buecher: [
+      { name: 'Bücherwand mit Leiter', fx: { pay: 0.07 }, text: 'Eine hohe Eichenwand mit Rolleiter, Globus und Tischlampe. Hunderte Bücher.' },
+      { name: 'Bibliothek', fx: { pay: 0.09 }, text: 'Eine ganze Bibliothek aus dunklem Holz mit Messingleiter, Ledersessel und Globus. Du weißt mehr als alle.' },
+    ],
+    k4_laternen: [
+      { name: 'Gartenlaternen', fx: { hunger: -6 }, text: 'Drei Laternen aus schwarzem Schmiedeeisen mit Glas, an einer Steinkante. Der Garten leuchtet.' },
+      { name: 'Prunklaternen', fx: { hunger: -7 }, text: 'Vier verzierte Laternen entlang eines Gartenwegs. Abends sieht der Garten aus wie im Märchen.' },
+    ],
+    auto_alt: [
+      { name: 'Repariertes Auto', fx: { weg: 10 }, text: 'Frisch lackiert, glänzende Stoßstangen, keine Rostflecken mehr. Der Motor schnurrt.' },
+      { name: 'Oldtimer', fx: { weg: 12 }, text: 'Ein liebevoll restaurierter Oldtimer in Creme und Dunkelgrün mit Weißwandreifen. Alle schauen hin.' },
+    ],
+    // Kapitel 5
+    k5_leuchter: [
+      { name: 'Kronleuchter aus Messing', fx: { pay: 0.07 }, text: 'Acht Kerzenlichter und kleine Glastropfen an Messingarmen. Die Halle glänzt.' },
+      { name: 'Kristall-Kronleuchter', fx: { pay: 0.09 }, text: 'Zwei Etagen, zwölf Lichter, hunderte Kristalle. Wer das sieht, redet gern über Geschäfte.' },
+    ],
+    k5_fluegel: [
+      { name: 'Konzertflügel', fx: { kraft: 4 }, text: 'Ein schwarz glänzender Konzertflügel mit offenem Deckel und Lederbank. Der Klang trägt bis ins Treppenhaus.' },
+      { name: 'Weißer Prunkflügel', fx: { kraft: 5 }, text: 'Ein weißer Flügel mit goldenen Beinen und Samtbank. Du spielst, und das ganze Haus hört zu.' },
+    ],
+    k5_terrasse: [
+      { name: 'Terrasse mit Brüstung', fx: { hunger: -6 }, text: 'Eine Steinbrüstung, drei Messinglaternen und zwei Lorbeerbäumchen. Das Frühstück schmeckt besser.' },
+      { name: 'Prunkterrasse', fx: { hunger: -7 }, text: 'Weiße Brüstung, ein kleiner Eisentisch mit zwei Stühlen, vier goldene Laternen. Der Fluss liegt dir zu Füßen.' },
+    ],
+    k5_fest: [
+      { name: 'Festtafel mit Kerzen', fx: { pay: 0.07 }, text: 'Eine lange Tafel mit sechs Kerzengläsern, Obst und Blumen, darüber Lichter. Alle sind eingeladen.' },
+      { name: 'Festbankett', fx: { pay: 0.09 }, text: 'Weißes Tischtuch, zehn Kerzen, goldene Teller, Gläser und große Blumen. Ein Fest, das niemand vergisst.' },
+    ],
+    auto_neu: [
+      { name: 'Edle Limousine', fx: { weg: 14 }, text: 'Silbergrau, mit Chrom und Leichtmetallrädern. Du fährst vor, und die Leute drehen sich um.' },
+      { name: 'Luxuslimousine', fx: { weg: 16 }, text: 'Lang, tiefschwarz, mit Chrom und goldenen Zierleisten. Du kommst an wie jemand, der es geschafft hat.' },
+    ],
+  };
+  // Stufe eines Dings (1 bis 3). Nur gekaufte Dinge mit Aufwertung haben mehr als Stufe 1.
+  D.upLevel = function (s, g) {
+    if (!D.UPS[g.id] || !s.owned[g.id]) return 1;
+    const l = (s.up && s.up[g.id]) | 0;
+    return l >= 3 ? 3 : l <= 1 ? 1 : l;
+  };
+  // Das Ding mit Name, Text und Wirkung seiner Stufe (Stufe 1: das Ding selbst).
+  D.atLevel = function (s, g) {
+    const l = D.upLevel(s, g);
+    if (l === 1) return g;
+    const u = D.UPS[g.id][l - 2];
+    return Object.assign({}, g, { name: u.name, text: u.text, fx: u.fx });
+  };
+  D.upPrice = (g, level) => Math.round((g.price * D.UP_MULT[level - 2]) / 5) * 5;
+  // Nächste Stufe: { level, name, text, fx, price } oder null (nicht gekauft, nicht aufwertbar oder schon Stufe 3).
+  D.upNext = function (s, g) {
+    const defs = D.UPS[g.id];
+    if (!defs || !s.owned[g.id]) return null;
+    const l = D.upLevel(s, g);
+    if (l >= 3) return null;
+    const u = defs[l - 1];
+    return { level: l + 1, name: u.name, text: u.text, fx: u.fx, price: D.upPrice(g, l + 1) };
+  };
+  // Aufwerten. Gibt null zurück, wenn es nicht geht (nicht gekauft, schon Stufe 3, zu wenig Münzen), sonst { level, price, name }.
+  D.upgrade = function (s, g) {
+    const nx = D.upNext(s, g);
+    if (!nx || s.coins < nx.price) return null;
+    s.coins -= nx.price;
+    s.up = Object.assign({}, s.up, { [g.id]: nx.level });
+    return { level: nx.level, price: nx.price, name: nx.name };
+  };
+
   // ---------- Regeln ----------
   D.clamp = function (s) {
     s.satt = Math.max(0, Math.min(100, Math.round(s.satt)));
@@ -203,13 +346,16 @@
   };
 
   // Summe der Wirkungen aller gekauften Einrichtungsdinge (sie ziehen mit um).
+  // Seit 09.12.2026 zählt die Stufe des Dings (D.atLevel); `xp` ist die Zahl der zusätzlichen Erfahrungspunkte je Schicht (0 = keine, Stehlampe 1, aufgewertet 2 oder 3).
   D.fx = function (s) {
-    const f = { kraft: 0, hunger: 0, xp: false, pay: 0, morning: 0, weg: 0 };
-    for (const g of D.ALL_GOODS) {
-      if (!g.fx || !s.owned[g.id]) continue;
+    const f = { kraft: 0, hunger: 0, xp: 0, pay: 0, morning: 0, weg: 0 };
+    for (const g0 of D.ALL_GOODS) {
+      if (!s.owned[g0.id]) continue;
+      const g = D.atLevel(s, g0);
+      if (!g.fx) continue;
       if (g.fx.kraft) f.kraft += g.fx.kraft;
       if (g.fx.hunger) f.hunger += g.fx.hunger;
-      if (g.fx.xp) f.xp = true;
+      if (g.fx.xp) f.xp = Math.max(f.xp, g.fx.xp === true ? 1 : g.fx.xp);
       if (g.fx.pay) f.pay += g.fx.pay;
       if (g.fx.morning) f.morning += g.fx.morning;
       if (g.fx.weg) f.weg = Math.max(f.weg, g.fx.weg);
@@ -224,7 +370,7 @@
     const out = [];
     if (f.kraft) out.push('Kraft +' + f.kraft + ' je Nacht');
     if (f.hunger) out.push('Satt sinkt um ' + -f.hunger + ' weniger');
-    if (f.xp) out.push('Erfahrung zählt doppelt');
+    if (f.xp) out.push('Erfahrung zählt ' + ['doppelt', 'dreifach', 'vierfach'][(f.xp === true ? 1 : f.xp) - 1]);
     if (f.pay) out.push('Lohn +' + Math.round(f.pay * 100) + ' %');
     if (f.morning) out.push('+' + f.morning + ' Münzen am Morgen');
     if (f.weg) out.push('Schicht kostet ' + f.weg + ' Kraft weniger');
@@ -248,10 +394,12 @@
 
   D.sleepDelta = function (s) {
     if ((s.chapter || 1) >= 2) return D.chapter(s).kraft + D.fx(s).kraft;
-    if (s.owned.zimmer) return 15;
-    if (s.owned.zelt) return s.owned.schlafsack ? 13 : 10;
-    if (s.owned.schlafsack) return 3;
-    return -8;
+    // Kapitel 1: dazu die Aufwertungen von Schuhen, Schlafsack und Zelt (ohne Aufwertung ist die Summe 0).
+    const up = D.fx(s).kraft;
+    if (s.owned.zimmer) return 15 + up;
+    if (s.owned.zelt) return (s.owned.schlafsack ? 13 : 10) + up;
+    if (s.owned.schlafsack) return 3 + up;
+    return -8 + up;
   };
   D.sleepPlace = (s) => ((s.chapter || 1) >= 2 ? D.chapter(s).place
     : s.owned.zimmer ? 'in deinem Zimmer' : s.owned.zelt ? 'im Zelt' : s.owned.schlafsack ? 'im Schlafsack' : 'auf dem Karton');
@@ -310,9 +458,10 @@
   D.shiftDone = function (s, job, stars, pay, extra) {
     s.kraft -= D.shiftKraft(s, job);
     s.shifts[job.id] = (s.shifts[job.id] || 0) + 1;
-    if (D.fx(s).xp) {
+    const xp = D.fx(s).xp;
+    if (xp) {
       s.xpBonus = s.xpBonus || {};
-      s.xpBonus[job.id] = (s.xpBonus[job.id] || 0) + 1;
+      s.xpBonus[job.id] = (s.xpBonus[job.id] || 0) + xp;
     }
     s.stats.shifts++;
     s.stats.earned += pay;

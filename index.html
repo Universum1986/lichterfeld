@@ -54,6 +54,9 @@
     <h3 class="row-title" id="goodsTitle">Vorankommen</h3>
     <div class="shop" id="goodsRow"></div>
 
+    <h3 class="row-title" id="invTitle" hidden>Inventar</h3>
+    <div class="shop" id="invRow" hidden></div>
+
     <h3 class="row-title" id="moneyTitle" hidden>Geld und Firma</h3>
     <div class="shop" id="moneyRow" hidden></div>
 
@@ -201,8 +204,10 @@
 
   <dialog id="buyDialog">
     <div class="buy-thumb" id="buyPic"></div>
+    <div id="buyLadder" hidden></div>
     <h2 id="buyName"></h2>
-    <p class="gain-title">Das bringt dir:</p>
+    <p class="up-level" id="buyLevel" hidden></p>
+    <p class="gain-title" id="buyGainTitle">Das bringt dir:</p>
     <ul class="gain" id="buyGain"></ul>
     <p id="buyNote"></p>
     <p class="how" id="buyOwned" hidden>Das hast du schon.</p>

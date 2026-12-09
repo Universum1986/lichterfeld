@@ -713,7 +713,10 @@
   };
   LF.CROP = CROP;
   const thumbImg = (src) => '<span class="card-thumb"><img src="' + src + '" alt="" draggable="false" onerror="this.closest(\'.card-thumb\').remove()"></span>';
-  function cardThumb(g) {
+  // Aufwertbare Dinge (09.12.2026): dieselbe Zeichnung in drei Stufen, img/iso/up_<id>_<Stufe>.webp (tools/inventar_schneiden.js).
+  const upSrc = (id, lvl) => 'img/iso/up_' + id + '_' + lvl + '.webp';
+  function cardThumb(g, lvl) {
+    if (D.UPS[g.id]) return thumbImg(upSrc(g.id, lvl || 1));
     // Brille (Rätselhilfe): noch kein gemaltes Bild, darum die Punkte selbst als Zeichen.
     if (g.kind === 'help') return '<span class="card-thumb help-thumb"><svg viewBox="0 0 24 24" aria-hidden="true">' + [6, 12, 18].map((y) => [6, 12, 18].map((x) => '<circle cx="' + x + '" cy="' + y + '" r="' + (x === 12 && y === 12 ? 2.6 : 1.6) + '"/>').join('')).join('') + '</svg></span>';
     if (DING.indexOf(g.id) >= 0) return thumbImg(dingSrc(g.id));
@@ -736,17 +739,31 @@
     return '';
   }
 
+  // Karte eines Dings. Seit 09.12.2026 mit Stufe: gekaufte aufwertbare Dinge zeigen Name, Wirkung und Bild ihrer Stufe, drei Punkte oben rechts
+  // und in der Preiszeile die nächste Stufe (leuchtet, wenn das Geld reicht).
+  const pips = (lvl) => '<span class="lv-pips" role="img" aria-label="Stufe ' + lvl + ' von 3">' + [1, 2, 3].map((n) => '<i' + (n <= lvl ? ' class="on"' : '') + '></i>').join('') + '</span>';
   function goodCard(g) {
-    const pic = cardThumb(g);
     const st = D.goodState(save, g);
-    const fx = D.fxText(g);
-    const cls = st === 'owned' ? ' owned' : st === 'later' ? ' later' : save.coins >= D.price(save, g) ? ' can' : '';
-    return '<button class="card small' + (pic ? ' pic' : '') + cls + '" data-good="' + g.id + '">' + pic +
-      '<span class="card-body"><span class="card-name">' + g.name + '</span>' +
+    const lv = D.upLevel(save, g);
+    const gl = D.atLevel(save, g);
+    const pic = cardThumb(gl, lv);
+    const fx = D.fxText(gl);
+    const up = !!D.UPS[g.id] && st === 'owned';
+    const nx = up ? D.upNext(save, g) : null;
+    const canUp = !!nx && save.coins >= nx.price;
+    const cls = st === 'owned' ? ' owned' + (up ? ' lv' + lv : '') + (canUp ? ' can-up' : '') : st === 'later' ? ' later' : save.coins >= D.price(save, g) ? ' can' : '';
+    return '<button class="card small' + (pic ? ' pic' : '') + cls + '" data-good="' + g.id + '">' + (up ? pic.replace(/<\/span>$/, pips(lv) + '</span>') : pic) +
+      '<span class="card-body"><span class="card-name">' + gl.name + '</span>' +
       (fx ? '<span class="card-fx">' + fx + '</span>' : '') +
-      (st === 'owned' ? '<span class="card-price done">hast du</span>'
+      (st === 'owned' ? (nx ? '<span class="card-price up' + (canUp ? ' can' : '') + '"><i class="up-arrow" aria-hidden="true"></i>Stufe ' + nx.level + ' · <i class="coin sm"></i>' + nx.price + '</span>'
+          : up ? '<span class="card-price done">Höchste Stufe</span>' : '<span class="card-price done">hast du</span>')
         : st === 'later' ? '<span class="card-price later-note">danach</span>'
         : '<span class="card-price"><i class="coin sm"></i>' + D.price(save, g) + '</span>') + '</span></button>';
+  }
+  // Inventar: gekaufte aufwertbare Dinge aus früheren Kapiteln, die in der Reihe des laufenden Kapitels nicht mehr stehen.
+  function invGoods() {
+    const inShop = D.shop(save);
+    return D.ALL_GOODS.filter((g) => D.UPS[g.id] && save.owned[g.id] && inShop.indexOf(g) < 0);
   }
 
   function render() {
@@ -793,6 +810,11 @@
     // Ab Kapitel 2 steht der Stand der Einrichtung in der Überschrift der Reihe (früher in der Zielkarte).
     $('goodsTitle').textContent = ch === 1 ? 'Vorankommen' : 'Zuhause · ' + D.homeStage(save) + ' von ' + D.chapter(save).furnish.length + ' eingerichtet';
     $('goodsRow').innerHTML = D.shop(save).map(goodCard).join('');
+    // Inventar (09.12.2026): was du aus früheren Kapiteln noch hast und aufwerten kannst.
+    const inv = invGoods();
+    $('invTitle').hidden = $('invRow').hidden = !inv.length;
+    $('invTitle').textContent = 'Inventar · aus früheren Kapiteln';
+    $('invRow').innerHTML = inv.map(goodCard).join('');
 
     const d = D.sleepDelta(save);
     if (eve) {
@@ -1124,6 +1146,50 @@
   // „Das bringt dir“ im Kauf-Fenster (Spieler 07.12.2026: „wenn man z.B. auf das Handy klickt … zu sehen was es einem bringt“).
   // Alles aus den Spielregeln berechnet, damit es immer stimmt.
   const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+  const XP_WORD = { 1: 'doppelt', 2: 'dreifach', 3: 'vierfach' };
+  // Was die nächste Stufe bringt (09.12.2026): die Wirkung des Dings selbst, vorher → nachher. Ob sie im Spiel wirklich ankommt, rechnen die Regeln nach
+  // (Satt sinkt nie unter 10 je Nacht, von den Fahrzeugen zählt nur das beste); sonst steht dort ein grauer Hinweis.
+  function upGainsOf(g, nx) {
+    const out = [['✨', 'Neues Aussehen: ' + nx.name]];
+    const after = Object.assign({}, save, { up: Object.assign({}, save.up, { [g.id]: nx.level }) });
+    const cur = D.atLevel(save, g).fx || {};
+    const n = nx.fx;
+    const pct = (v) => Math.round(v * 100);
+    if (n.kraft) out.push(['🌙', 'Kraft ' + (cur.kraft ? '+' + cur.kraft + ' → +' + n.kraft : '+' + n.kraft) + ' je Nacht']);
+    if (n.hunger) {
+      if (D.hungerPerNight(after) < D.hungerPerNight(save)) out.push(['🍲', 'Satt sinkt nachts um ' + (cur.hunger ? -cur.hunger + ' → ' + -n.hunger : -n.hunger) + ' weniger']);
+      else out.push(['🍲', 'Satt sinkt nachts schon so wenig wie möglich', 'minus']);
+    }
+    if (n.xp) {
+      const c = cur.xp === true ? 1 : cur.xp || 0;
+      out.push(['📖', 'Jede Schicht zählt ' + (c ? XP_WORD[c] + ' → ' : '') + XP_WORD[n.xp] + ' für die Erfahrung']);
+    }
+    if (n.pay) out.push(['🪙', 'Lohn ' + (cur.pay ? '+' + pct(cur.pay) + ' % → +' + pct(n.pay) + ' %' : '+' + pct(n.pay) + ' %') + ' bei jeder Arbeit']);
+    if (n.morning) out.push(['☀️', 'Jeden Morgen ' + (cur.morning ? cur.morning + ' → ' + n.morning : n.morning) + ' Münzen mehr']);
+    if (n.weg) {
+      if (D.fx(after).weg > D.fx(save).weg) out.push(['🚲', 'Jede Schicht kostet ' + (cur.weg ? cur.weg + ' → ' + n.weg : n.weg) + ' Kraft weniger']);
+      else out.push(['🚲', 'Kein Vorteil: ein schnelleres Fahrzeug zählt', 'minus']);
+    }
+    return out;
+  }
+  // Wirkung eines Dings als Zeilen für das Fenster (09.12.2026), mit denselben Zeichen wie bei „Das bringt dir“.
+  function fxLines(f) {
+    const out = [];
+    if (!f) return out;
+    if (f.kraft) out.push(['🌙', 'Kraft +' + f.kraft + ' jede Nacht']);
+    if (f.hunger) out.push(['🍲', 'Satt sinkt nachts um ' + -f.hunger + ' weniger']);
+    if (f.xp) out.push(['📖', 'Jede Schicht zählt ' + XP_WORD[f.xp === true ? 1 : f.xp] + ' für die Erfahrung']);
+    if (f.pay) out.push(['🪙', 'Lohn +' + Math.round(f.pay * 100) + ' % bei jeder Arbeit']);
+    if (f.morning) out.push(['☀️', 'Jeden Morgen ' + f.morning + ' Münzen mehr']);
+    if (f.weg) out.push(['🚲', 'Jede Schicht kostet ' + f.weg + ' Kraft weniger']);
+    return out;
+  }
+  // Drei Stufen nebeneinander: die erreichte hervorgehoben, die nächste mit Pfeil davor (09.12.2026).
+  function ladderHtml(g, lvl, owned) {
+    return '<div class="up-ladder">' + [1, 2, 3].map((n) =>
+      '<div class="up-step ' + (n < lvl ? 'done' : n === lvl ? 'now' : 'next') + '"><span class="up-thumb"><img src="' + upSrc(g.id, n) + '" alt="" draggable="false" onerror="this.remove()"></span>' +
+      '<small>' + (n === lvl ? 'Stufe ' + n + (owned ? ' · jetzt' : ' · kaufen') : 'Stufe ' + n) + '</small></div>').join('<i class="up-chev" aria-hidden="true"></i>') + '</div>';
+  }
   function gainsOf(g) {
     const out = [];
     const after = Object.assign({}, save, { owned: Object.assign({}, save.owned, { [g.id]: true }) });
@@ -1144,7 +1210,7 @@
     if (d1 !== d0) out.push(['🌙', 'Kraft jede Nacht ' + signed(d0) + ' → ' + signed(d1)]);
     const f = g.fx || {};
     if (f.hunger) out.push(['🍲', 'Satt sinkt nachts um ' + -f.hunger + ' weniger']);
-    if (f.xp) out.push(['📖', 'Jede Schicht zählt doppelt für die Erfahrung']);
+    if (f.xp) out.push(['📖', 'Jede Schicht zählt ' + XP_WORD[f.xp === true ? 1 : f.xp] + ' für die Erfahrung']);
     if (f.pay) out.push(['🪙', 'Lohn +' + Math.round(f.pay * 100) + ' % bei jeder Arbeit']);
     if (f.morning) out.push(['☀️', 'Jeden Morgen ' + f.morning + ' Münzen mehr']);
     if (f.weg) {
@@ -1167,27 +1233,52 @@
   function openBuy(g) {
     buying = g;
     const st = D.goodState(save, g);
-    const missing = D.price(save, g) - save.coins;
-    $('buyName').textContent = g.name;
-    $('buyNote').textContent = g.text;
-    $('buyPic').innerHTML = cardThumb(g);
-    $('buyPic').hidden = !$('buyPic').innerHTML;
-    $('buyGain').innerHTML = gainsOf(g).map((x) => '<li' + (x[2] ? ' class="' + x[2] + '"' : '') + '><span>' + x[0] + '</span>' + x[1] + '</li>').join('');
+    // Aufwertbare Dinge (09.12.2026): drei Stufen nebeneinander; gehört dir das Ding schon, kauft der Knopf die nächste Stufe.
+    const upable = !!D.UPS[g.id];
+    const lv = D.upLevel(save, g);
+    const gl = D.atLevel(save, g);
+    const nx = st === 'owned' ? D.upNext(save, g) : null;
+    const price = nx ? nx.price : D.price(save, g);
+    const missing = price - save.coins;
+    $('buyName').textContent = gl.name;
+    $('buyNote').textContent = nx ? nx.text : gl.text;
+    $('buyLadder').innerHTML = upable ? ladderHtml(g, lv, st === 'owned') : '';
+    $('buyLadder').hidden = !upable;
+    $('buyPic').innerHTML = upable ? '' : cardThumb(g);
+    $('buyPic').hidden = upable || !$('buyPic').innerHTML;
+    $('buyLevel').hidden = !(upable && st === 'owned');
+    $('buyLevel').textContent = 'Stufe ' + lv + ' von 3' + (nx ? ' · nächste: ' + nx.name : ' · höchste Stufe erreicht');
+    $('buyGainTitle').textContent = nx ? 'Das bringt Stufe ' + nx.level + ':' : 'Das bringt dir:';
+    const list = (nx ? upGainsOf(g, nx) : st === 'owned' && upable ? fxLines(gl.fx) : gainsOf(gl)).slice();
+    if (!list.length) list.push(['✨', 'Macht dein Zuhause schöner']);
+    if (upable && st === 'open') list.push(['⬆️', 'Später aufwertbar: Stufe 2 für ' + D.upPrice(g, 2) + ', Stufe 3 für ' + D.upPrice(g, 3) + ' Münzen', 'minus']);
+    // Der Preis in Arbeitstagen (die Simulation zeigt: wer viel aufwertet, braucht länger bis zum Kapitelziel; darum ehrlich dazuschreiben).
+    if (nx) {
+      const offen = D.JOBS.filter((j) => D.jobState(save, j) === 'open');
+      const schicht = offen.length ? Math.max.apply(null, offen.map((j) => D.payFor(save, j, 3))) : 0;
+      if (schicht > 0) {
+        const n = Math.max(1, Math.round(nx.price / schicht));
+        list.push(['⏱️', n === 1 ? 'Kostet etwa eine Schicht Lohn' : 'Kostet etwa ' + n + ' Schichten Lohn', 'minus']);
+      }
+    }
+    $('buyGain').innerHTML = list.map((x) => '<li' + (x[2] ? ' class="' + x[2] + '"' : '') + '><span>' + x[0] + '</span>' + x[1] + '</li>').join('');
     const btn = $('buyBtn');
-    btn.hidden = st !== 'open';
+    btn.hidden = !(nx || st === 'open');
     btn.disabled = missing > 0;
-    btn.innerHTML = missing > 0 ? 'Noch ' + missing + ' Münzen' : 'Für <i class="coin sm"></i>' + D.price(save, g) + ' kaufen';
+    btn.innerHTML = missing > 0 ? 'Noch ' + missing + ' Münzen' : (nx ? 'Aufwerten für <i class="coin sm"></i>' + price : 'Für <i class="coin sm"></i>' + price + ' kaufen');
     const prev = D.prevOf(g);
-    $('buyOwned').textContent = st === 'owned' ? 'Das hast du schon.' : 'Eins nach dem anderen: Das kommt nach „' + (prev ? prev.name : '') + '“ und kostet dann ' + D.price(save, g) + ' Münzen.';
-    $('buyOwned').hidden = st === 'open';
+    $('buyOwned').textContent = st === 'owned' ? (upable ? 'Das ist die höchste Stufe.' : 'Das hast du schon.') : 'Eins nach dem anderen: Das kommt nach „' + (prev ? prev.name : '') + '“ und kostet dann ' + D.price(save, g) + ' Münzen.';
+    $('buyOwned').hidden = st === 'open' || !!nx || (upable && st === 'owned');
     LF.sound('tap');
     buy.showModal();
   }
-  $('goodsRow').addEventListener('click', (e) => {
+  const goodClick = (e) => {
     const b = e.target.closest('[data-good]');
     const g = b && D.good(b.dataset.good);
     if (g) openBuy(g);
-  });
+  };
+  $('goodsRow').addEventListener('click', goodClick);
+  $('invRow').addEventListener('click', goodClick);
   $('goal').addEventListener('click', () => {
     const g = $('goal').dataset.good && D.good($('goal').dataset.good);
     if (g) openBuy(g);
@@ -1196,6 +1287,22 @@
   $('buyBtn').addEventListener('click', () => {
     const g = buying;
     if (!g) return;
+    // Aufwerten (09.12.2026): das Ding gehört dir schon, der Knopf kauft die nächste Stufe.
+    if (save.owned[g.id] && D.UPS[g.id]) {
+      const up = D.upgrade(save, g);
+      if (!up) return;
+      LF.persist();
+      buy.close();
+      LF.sound('buy');
+      LF.buzz(30);
+      render();
+      LF.bump(document.querySelector('#home .coins'));
+      const card = document.querySelector('[data-good="' + g.id + '"]');
+      if (card) card.classList.add('up-pop');
+      const fxNow = D.fxText(D.atLevel(save, g));
+      LF.toast(up.name + ' · Stufe ' + up.level + (fxNow ? ': ' + fxNow + '.' : '.'));
+      return;
+    }
     const res = D.buy(save, g);
     if (!res) return;
     LF.persist();
