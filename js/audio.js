@@ -28,6 +28,7 @@
     buy: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.3, 'sine', 0.1)); },
     win: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.09, 0.35, 'triangle', 0.11)); },
     tap: () => tone(440, 0, 0.04, 'triangle', 0.04),
+    night: () => { [659, 587, 523, 440].forEach((f, i) => tone(f, i * 0.2, 0.7, 'sine', 0.045)); }, // leise, fallend (Nacht)
   };
 
   LF.sound = function (name) {

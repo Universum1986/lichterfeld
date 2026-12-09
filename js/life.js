@@ -17,6 +17,16 @@
   const hungerPerNight = () => D.hungerPerNight(save);
   const chapterNo = () => save.chapter || 1;
 
+  // ---------- Tageszeit (09.12.2026) ----------
+  // Der Himmel hinter dem Lager folgt Morgen, Tag (beim Rätsel), Abend und Nacht; die Statusleiste im Handy zieht mit.
+  // Die Farben des Himmels stehen in design_iso.css (body[data-zeit]); hier nur die Leistenfarbe.
+  const ZEIT_FARBE = { morgen: '#f6c7a4', tag: '#a9d2e6', abend: '#e7a56e', nacht: '#0b0e2c' };
+  LF.setZeit = function (z) {
+    document.body.dataset.zeit = z;
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', ZEIT_FARBE[z] || ZEIT_FARBE.tag);
+  };
+
   // ---------- Geschichte ----------
   const story = $('storyDialog');
   story.addEventListener('cancel', (e) => e.preventDefault());
@@ -746,6 +756,8 @@
     $('who').textContent = save.name;
     const scene = $('scene');
     scene.classList.add('bridge');
+    scene.classList.toggle('evening', eve); // Kerzen und Lampen leuchten abends stärker (design_iso.css)
+    if (!$('home').hidden && !$('night').classList.contains('show')) LF.setZeit(eve ? 'abend' : 'morgen');
     scene.innerHTML = ch >= 2 ? (save.outside ? outsideScene() : homeScene()) + sceneToggle() : bridgeScene();
     if (ch < 2) startWander(scene);
     else if (!save.outside && wanderCfg(ch)) startWander(scene, wanderCfg(ch));
@@ -1134,15 +1146,19 @@
     LF.clamp();
     LF.persist();
 
+    // Nacht als kurzer Mondmoment (09.12.2026): Mond steigt auf, Sterne funkeln, „Gute Nacht“ über dem neuen Tag.
+    LF.setZeit('nacht');
+    LF.sound('night');
     $('nightText').textContent = 'Tag ' + save.day;
     night.classList.add('show');
     setTimeout(() => {
       render();
       setTimeout(() => {
         night.classList.remove('show');
+        LF.setZeit('morgen');
         setTimeout(() => morning(info), 350);
-      }, 800);
-    }, 450);
+      }, 1150);
+    }, 600);
   }
 
   function morning(info) {

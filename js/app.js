@@ -21,6 +21,7 @@
   LF.play = function (jobId) {
     home.hidden = true;
     play.hidden = false;
+    LF.setZeit('tag'); // die Arbeit selbst ist am hellen Tag (Himmel und Statusleiste blau)
     LF.startShift(jobId);
     LF.showCoins();
     window.scrollTo(0, 0);

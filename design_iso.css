@@ -646,3 +646,42 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 @media (prefers-reduced-motion: reduce) {
   .bank-pig.hop, .firm-opt.armed > button:not(:disabled) { animation: none; }
 }
+
+/* ---------- 09.12.2026: Tageszeit im ganzen Bild (Änderung 5 der Design-Analyse) ----------
+   Morgen pfirsich, Tag blau (beim Rätsel, Standard), Abend gold, Nacht tiefblau mit Mond. body[data-zeit] setzt LF.setZeit (life.js). */
+body[data-zeit="morgen"]::before {
+  background:
+    radial-gradient(60% 18% at 18% 6%, rgba(255, 244, 232, 0.7), transparent 70%),
+    radial-gradient(50% 14% at 85% 14%, rgba(255, 232, 214, 0.55), transparent 70%),
+    linear-gradient(180deg, #f6c7a4 0%, #f9dcc0 30%, #eae6c3 64%, var(--bg-low) 100%);
+}
+body[data-zeit="abend"]::before {
+  background:
+    radial-gradient(60% 18% at 18% 6%, rgba(255, 214, 150, 0.6), transparent 70%),
+    radial-gradient(50% 14% at 85% 14%, rgba(255, 190, 120, 0.45), transparent 70%),
+    linear-gradient(180deg, #e7a56e 0%, #f2c58d 28%, #efdcae 62%, #d9dfa8 100%);
+}
+/* die kleine Zeile „Tag 9 · Abend“ hat auf Pfirsich und Gold mehr Kontrast in dunklem Braun */
+body[data-zeit="morgen"] #home .eyebrow, body[data-zeit="abend"] #home .eyebrow { color: #8a4a22; }
+
+/* Szene: am Abend goldenes Licht oben und Dämmerung unten; Kerzen und Lampen leuchten stärker */
+.scene .tint.eve { background: linear-gradient(180deg, rgba(255, 146, 66, 0.34) 0%, rgba(255, 130, 70, 0.12) 48%, rgba(78, 48, 120, 0.34) 100%); mix-blend-mode: multiply; }
+.scene.evening .glow.lamp { background: radial-gradient(circle, rgba(255, 226, 164, 0.95) 0%, rgba(255, 192, 112, 0.52) 40%, rgba(255, 170, 90, 0) 70%); }
+.scene.evening .glow.fire, .scene.evening .glow.tent { filter: brightness(1.4) saturate(1.2); }
+
+/* Nacht: Mond steigt auf, Sterne funkeln, „Gute Nacht“ über dem neuen Tag */
+.night { flex-direction: column; justify-content: center; align-items: center; display: flex; font-style: normal; background: radial-gradient(70% 50% at 50% 36%, #27326e 0%, #121847 46%, #070a24 100%); }
+.night-stars { position: absolute; inset: 0; pointer-events: none; }
+.night-stars::before, .night-stars::after { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%; background: #fff7dc; animation: starTwinkle 2.2s ease-in-out infinite alternate; }
+.night-stars::before { box-shadow: 14vw 12vh 0 #fff7dc, 82vw 9vh 1px #ffe9a8, 30vw 24vh 0 #fff, 66vw 20vh 0 #fff7dc, 90vw 33vh 1px #fff, 8vw 41vh 0 #ffe9a8, 48vw 7vh 0 #fff, 22vw 66vh 0 #fff7dc, 75vw 70vh 1px #fff, 56vw 82vh 0 #ffe9a8, 12vw 88vh 0 #fff; }
+.night-stars::after { animation-delay: 1.1s; box-shadow: 6vw 26vh 0 #fff, 38vw 14vh 1px #ffe9a8, 74vw 14vh 0 #fff, 94vw 52vh 0 #fff7dc, 18vw 52vh 1px #fff, 62vw 58vh 0 #ffe9a8, 86vw 86vh 0 #fff, 34vw 90vh 0 #fff7dc, 46vw 74vh 0 #fff; }
+@keyframes starTwinkle { from { opacity: 0.25; } to { opacity: 1; } }
+.night-moon { position: relative; width: 88px; height: 88px; border-radius: 50%; box-shadow: inset -28px -8px 0 0 #f8e9b6; filter: drop-shadow(0 0 18px rgba(255, 232, 160, 0.55)); transform: rotate(-24deg); opacity: 0; }
+.night.show .night-moon { animation: moonRise 1s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+@keyframes moonRise { from { opacity: 0; transform: translateY(54px) rotate(-24deg) scale(0.8); } to { opacity: 1; transform: translateY(0) rotate(-24deg) scale(1); } }
+.night-sub { position: relative; margin-top: 26px; font: 800 12.5px/1 var(--round); letter-spacing: 0.26em; text-transform: uppercase; color: rgba(255, 236, 190, 0.85); }
+#nightText { position: relative; margin-top: 8px; font: 800 40px/1.1 var(--round); letter-spacing: 0.02em; color: #fbf1d8; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3); }
+@media (prefers-reduced-motion: reduce) {
+  .night-stars::before, .night-stars::after { animation: none; }
+  .night.show .night-moon { animation: none; opacity: 1; }
+}
