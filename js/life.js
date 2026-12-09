@@ -816,6 +816,19 @@
   // Bilder (img/iso/fund_*, anteil_*, firma_*, geld_bank) kommen später; fehlt eins, fällt es sauber weg (onerror) oder ein Ersatzzeichen bleibt.
   const fmt1 = (v) => v.toFixed(1).replace('.', ',');
   const imgOpt = (src, cls) => '<img class="' + (cls || '') + '" src="' + src + '" alt="" draggable="false" onerror="this.remove()">';
+  // Einkleiden (09.12.2026, Wunsch Spieler: „man soll auch seinen Charakter einkleiden können mit Geld“): Kleiderschrank mit Anprobe.
+  // Die Figur zeigt sich in jeder Stufe (alt, sauber, fein, mit Ledertasche, mit Stockschirm); gekauft wird mit denselben Gütern und Preisen
+  // wie in den Reihen (D.buy), also bleibt das Spielgleichgewicht gleich. Bilder: die vorhandenen Figurenbilder img/iso/figur_<n>_<stufe>.webp.
+  // `wear` steht auf der Karte im Lager („Du trägst: …“), `text` unter dem Namen im Kleiderschrank.
+  const KLEIDER = [
+    { id: 'alt', name: 'Alte Sachen', wear: 'Alte Sachen', good: null, text: 'Warm genug, aber fleckig, und an den Ellbogen sind sie dünn.' },
+    { id: 'sauber', name: 'Saubere Kleidung', wear: 'Saubere Kleidung', good: 'kleidung', text: 'Frisch gewaschen, kein Fleck mehr.' },
+    { id: 'fein', name: 'Feine Kleidung', wear: 'Feine Kleidung', good: 'fein', text: 'Gut geschnitten, wie für dich gemacht.' },
+    { id: 'tasche', name: 'Ledertasche', wear: 'Fein mit Ledertasche', good: 'tasche', text: 'Dunkles Leder, Platz fürs Notizbuch.' },
+    { id: 'schirm', name: 'Stockschirm', wear: 'Fein mit Tasche und Schirm', good: 'schirm', text: 'Schwarz mit Holzgriff, für jedes Wetter.' },
+  ];
+  let kleiderSel = null; // Anprobe: welche Stufe gerade auf der Bühne steht
+
   function renderExtras() {
     // Heute
     const d = D.daily(save);
@@ -851,6 +864,7 @@
       }
       $('moneyRow').innerHTML = h;
     }
+    $('kleiderRow').innerHTML = kleiderCard();
   }
   $('findsCard').addEventListener('click', (e) => {
     const b = e.target.closest('[data-find]');
@@ -976,6 +990,87 @@
     }
   });
   $('firmaClose').addEventListener('click', () => $('firmaDialog').close());
+
+  // ---------- Einkleiden: Kleiderschrank mit Anprobe (09.12.2026) ----------
+  const kleiderImg = (id, cls) => '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + isoFigSrc(lookIndex(), id) + '" alt="" draggable="false"' + fallback(isoFigSrc(lookIndex(), isoLevelErsatz(id))) + '>';
+  // Zustand einer Stufe: worn (trägst du), owned (gehört dir), open (kaufbar), later (erst das Vorige), soon (kommt in einem späteren Kapitel).
+  // Saubere Kleidung ist in jedem Kapitel kaufbar (billig, und ohne sie bleibt „Kellnern“ gesperrt); die anderen Stufen nur, wenn die Reihen sie schon zeigen.
+  function kleiderState(k) {
+    if (k.id === isoLevel()) return 'worn';
+    if (!k.good) return 'owned';
+    const g = D.good(k.good);
+    if (save.owned[g.id]) return 'owned';
+    if (g.id !== 'kleidung' && g.ch > chapterNo()) return 'soon';
+    return D.goodState(save, g) === 'later' ? 'later' : 'open';
+  }
+  // Was die Stufe bringt: Wirkung (Lohn, Kraft) oder die Arbeiten, die sie öffnet; beides aus den Spielregeln gelesen.
+  function kleiderFacts(k) {
+    if (!k.good) return '';
+    const g = D.good(k.good);
+    const fx = D.fxText(g);
+    if (fx) return fx;
+    const jobs = D.JOBS.filter((j) => j.need === g.id).map((j) => j.name);
+    return jobs.length ? 'Öffnet: ' + jobs.join(', ') : '';
+  }
+  // Karte im Lager: kleines Bild der Figur in ihrer Kleidung, grün umrandet, wenn eine neue Stufe kaufbar und bezahlbar ist.
+  function kleiderCard() {
+    const lvl = isoLevel();
+    const worn = KLEIDER.find((k) => k.id === lvl) || KLEIDER[0];
+    const can = KLEIDER.some((k) => k.good && kleiderState(k) === 'open' && save.coins >= D.price(save, D.good(k.good)));
+    return '<button class="card small pic' + (can ? ' can' : '') + '" data-open="kleider"><span class="card-thumb kl-thumb">' + kleiderImg(lvl) + '</span>' +
+      '<span class="card-body"><span class="card-name">Einkleiden</span><span class="card-fx">Du trägst: ' + worn.wear + '</span><span class="card-price">Kleiderschrank</span></span></button>';
+  }
+  const KLEIDER_SCHLOSS = '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 12.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-7A1.5 1.5 0 0 1 5.5 11zm2.5 0h5V8a2.5 2.5 0 0 0-5 0z"/></svg>';
+  function renderKleider(pop) {
+    if (!KLEIDER.some((k) => k.id === kleiderSel)) kleiderSel = isoLevel();
+    const sel = KLEIDER.find((k) => k.id === kleiderSel);
+    const st = kleiderState(sel);
+    const g = sel.good ? D.good(sel.good) : null;
+    const price = g ? D.price(save, g) : 0;
+    const missing = price - save.coins;
+    const facts = kleiderFacts(sel);
+    let act;
+    if (st === 'worn') act = '<span class="kl-state ok">✓ Das trägst du gerade.</span>';
+    else if (st === 'owned') act = '<span class="kl-state ok">✓ Gehört dir.</span>';
+    else if (st === 'open') act = '<button class="kl-buy" type="button" data-kbuy' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? 'Noch ' + missing + ' Münzen' : 'Für <i class="coin sm"></i>' + price + ' kaufen') + '</button>';
+    else if (st === 'soon') act = '<span class="kl-state">Gibt es ab Kapitel ' + g.ch + '.</span>';
+    else { const prev = D.prevOf(g); act = '<span class="kl-state">Erst: ' + (prev ? prev.name : '') + '.</span>'; }
+    const chips = KLEIDER.map((k) => {
+      const s = kleiderState(k);
+      const off = s === 'soon' || s === 'later';
+      const badge = s === 'worn' || s === 'owned' ? '<i class="kl-badge" aria-hidden="true">✓</i>'
+        : off ? '<i class="kl-badge lock" aria-hidden="true">' + KLEIDER_SCHLOSS + '</i>'
+        : '<span class="kl-tag"><i class="coin sm"></i>' + D.price(save, D.good(k.good)) + '</span>';
+      return '<button type="button" class="kl-chip' + (k.id === kleiderSel ? ' sel' : '') + (off ? ' off' : '') + '" data-kpick="' + k.id + '" aria-label="' + k.name + ' anprobieren" aria-pressed="' + (k.id === kleiderSel) + '">' + kleiderImg(k.id) + badge + '</button>';
+    }).join('');
+    $('kleiderBody').innerHTML =
+      '<div class="kl-stage" style="--k:' + standScale().toFixed(3) + '"><div class="kl-fig">' + kleiderImg(sel.id, pop ? 'pop' : '') + '</div>' +
+      '<div class="kl-info"><h3>' + sel.name + '</h3><p>' + sel.text + '</p>' + (facts ? '<p class="kl-facts">' + facts + '</p>' : '') + act + '</div></div>' +
+      '<div class="kl-strip" role="group" aria-label="Kleidung anprobieren">' + chips + '</div>';
+  }
+  $('kleiderRow').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-open="kleider"]')) return;
+    LF.sound('tap');
+    kleiderSel = isoLevel();
+    renderKleider();
+    $('kleiderDialog').showModal();
+  });
+  $('kleiderBody').addEventListener('click', (e) => {
+    const p = e.target.closest('[data-kpick]');
+    if (p) { kleiderSel = p.dataset.kpick; LF.sound('tap'); renderKleider(); return; }
+    if (!e.target.closest('[data-kbuy]')) return;
+    const k = KLEIDER.find((x) => x.id === kleiderSel);
+    if (!k || !k.good || kleiderState(k) !== 'open') return;
+    const g = D.good(k.good);
+    if (!D.buy(save, g)) return;
+    LF.persist();
+    LF.sound('buy');
+    LF.buzz(20);
+    render();   // Lager im Hintergrund auffrischen: Figur, Reihen, Münzen
+    renderKleider(true);
+    LF.toast(g.name + ' gekauft.' + (isoLevel() === k.id ? ' Deine Figur trägt es.' : ''));
+  });
+  $('kleiderClose').addEventListener('click', () => $('kleiderDialog').close());
 
   // ---------- Essen und Besitz ----------
   $('foodRow').addEventListener('click', (e) => {

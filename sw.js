@@ -1,8 +1,8 @@
 // Offline-Speicher für Lichterfeld. NICHT von Hand ändern: wird von tools/offline_bauen.js geschrieben.
-// Fassung f437d2318d10, 354 Dateien, 20.6 MB.
+// Fassung 1422e1d081f2, 354 Dateien, 20.6 MB.
 // Code, Stil und Seite: erst aus dem Netz (höchstens 3 s warten), sonst aus dem Speicher.
 // Bilder: aus dem Speicher, sonst aus dem Netz.
-const VERSION = 'f437d2318d10';
+const VERSION = '1422e1d081f2';
 const CACHE = 'lichterfeld-' + VERSION;
 const FILES = [
   "index.html",
