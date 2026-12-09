@@ -778,3 +778,11 @@ body[data-zeit="morgen"] #home .eyebrow, body[data-zeit="abend"] #home .eyebrow 
   .kl-fig img { height: calc(124px * var(--k, 1)); }
 }
 @media (prefers-reduced-motion: reduce) { .kl-fig img.pop { animation: none; } }
+
+/* ---------- 09.12.2026: Energie (Wunsch Spieler: „Es muss auch eine Möglichkeit geben nur Energie zu kaufen“) ----------
+   Reihe „Energie“ unter „Essen“: Kaffee und Energydrink geben nur Kraft. Bild: Thermoskanne, dazu die blaue Blitz-Marke aus dem Kraft-Ring. */
+.energy-thumb { position: relative; overflow: visible; }
+.energy-thumb img { border-radius: 10px; }
+.energy-bolt { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--sky); border: 2px solid var(--ink); box-shadow: 0 1.5px 0 var(--ink); }
+.energy-bolt svg { width: 12px; height: 12px; fill: #fff; }
+.card.energy .card-fx { font-weight: 800; color: #2f6d99; }

@@ -771,7 +771,7 @@
     const hungry = save.satt < hungerPerNight();
     $('mood').textContent = hungry
       ? 'Du hast Hunger. Iss etwas, bevor du schlafen gehst, sonst brichst du morgen zusammen.'
-      : save.kraft < TIRED_BELOW ? 'Du bist erschöpft: nur drei Viertel vom Lohn, bis du besser schläfst.'
+      : save.kraft < TIRED_BELOW ? 'Du bist erschöpft: nur drei Viertel vom Lohn, bis du besser schläfst. Unter „Energie“ kannst du Kraft kaufen.'
       : eve && rent && save.coins < rent ? 'Für die Nacht fehlen dir ' + (rent - save.coins) + ' Münzen (' + D.chapter(save).rentName + ' ' + rent + '). Ohne sie schläfst du vor Sorgen schlecht.'
       : eve ? 'Feierabend. Überleg, was du mit dem Lohn machst, dann leg dich schlafen.'
       : 'Ein neuer Tag. Such dir eine Arbeit aus.';
@@ -782,6 +782,13 @@
       '<button class="card small pic' + (save.coins >= f.price ? ' can' : '') + '" data-food="' + f.id + '"' + (save.coins >= f.price ? '' : ' disabled') + '>' + thumbImg(dingSrc(f.pic || f.id)) +
       '<span class="card-body"><span class="card-name">' + f.name + '</span><span class="card-fx">Satt +' + f.satt + (f.kraft ? ' · Kraft +' + f.kraft : '') + '</span>' +
       '<span class="card-price"><i class="coin sm"></i>' + f.price + '</span></span></button>').join('');
+
+    // Energie (09.12.2026): nur Kraft kaufen, ohne Essen. Bild: Thermoskanne mit blauem Blitz (wie der Kraft-Ring).
+    $('energyRow').innerHTML = D.energies(save).map((e) =>
+      '<button class="card small pic energy' + (save.coins >= e.price && save.kraft < 100 ? ' can' : '') + '" data-energy="' + e.id + '"' + (save.coins >= e.price ? '' : ' disabled') + '>' +
+      '<span class="card-thumb energy-thumb"><img src="img/iso/ding_thermos.webp" alt="" draggable="false" onerror="this.remove()"><i class="energy-bolt" aria-hidden="true">' + ENERGY_BOLT + '</i></span>' +
+      '<span class="card-body"><span class="card-name">' + e.name + '</span><span class="card-fx">Kraft +' + e.kraft + '</span>' +
+      '<span class="card-price"><i class="coin sm"></i>' + e.price + '</span></span></button>').join('');
 
     // Ab Kapitel 2 steht der Stand der Einrichtung in der Überschrift der Reihe (früher in der Zielkarte).
     $('goodsTitle').textContent = ch === 1 ? 'Vorankommen' : 'Zuhause · ' + D.homeStage(save) + ' von ' + D.chapter(save).furnish.length + ' eingerichtet';
@@ -828,6 +835,8 @@
     { id: 'schirm', name: 'Stockschirm', wear: 'Fein mit Tasche und Schirm', good: 'schirm', text: 'Schwarz mit Holzgriff, für jedes Wetter.' },
   ];
   let kleiderSel = null; // Anprobe: welche Stufe gerade auf der Bühne steht
+  // Blitz wie im Kraft-Ring, klein als Marke auf dem Bild der Energie-Karten (Reihe „Energie“).
+  const ENERGY_BOLT = '<svg viewBox="0 0 24 24"><path d="M13.5 2 4.5 13.5h6.5L10 22l9.5-12h-7z"/></svg>';
 
   function renderExtras() {
     // Heute
@@ -880,7 +889,7 @@
   });
   $('needKraft').addEventListener('click', () => {
     LF.sound('tap');
-    LF.toast('Kraft: ' + save.kraft + ' von 100. Schlafen füllt sie auf; unter ' + TIRED_BELOW + ' gibt es nur drei Viertel vom Lohn.');
+    LF.toast('Kraft: ' + save.kraft + ' von 100. Schlafen füllt sie auf, Kaffee unter „Energie“ auch; unter ' + TIRED_BELOW + ' gibt es nur drei Viertel vom Lohn.');
   });
   $('moneyRow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-open]');
@@ -1093,6 +1102,23 @@
     LF.toast(f.name + ' gegessen. Satt: ' + save.satt + ' von 100.' + (dr ? ' Tagesaufgabe geschafft: +' + dr : ''));
   });
 
+  // Energie kaufen (09.12.2026, Spieler: „Es muss auch eine Möglichkeit geben nur Energie zu kaufen“): Kraft ohne Essen, Satt bleibt.
+  $('energyRow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-energy]');
+    if (!b || b.disabled) return;
+    const en = D.energy(b.dataset.energy);
+    if (!en || save.coins < en.price) return;
+    if (save.kraft >= 100) { LF.toast('Du bist hellwach. Heb dir das Geld auf.'); return; }
+    const gain = D.buyEnergy(save, en);
+    if (!gain) return;
+    LF.persist();
+    LF.sound('buy');
+    render();
+    LF.bump(document.querySelector('#home .coins'));
+    LF.bump($('needKraft'));
+    LF.toast(en.name + ': Kraft +' + gain + ', jetzt ' + save.kraft + ' von 100.');
+  });
+
   const buy = $('buyDialog');
   let buying = null;
   // „Das bringt dir“ im Kauf-Fenster (Spieler 07.12.2026: „wenn man z.B. auf das Handy klickt … zu sehen was es einem bringt“).
@@ -1213,7 +1239,7 @@
         '<small class="job-size"><i class="mini-board" style="--n:' + job.size + '"></i>' + job.size + ' × ' + job.size + '</small>' +
         (k ? '<small class="job-kraft">Kraft −' + k + '</small>' : '') + '</span></button>';
     }).join('');
-    $('jobNote').textContent = save.kraft < TIRED_BELOW ? 'Du bist erschöpft: heute nur drei Viertel vom Lohn. Leichtere Arbeit kostet weniger Kraft.'
+    $('jobNote').textContent = save.kraft < TIRED_BELOW ? 'Du bist erschöpft: heute nur drei Viertel vom Lohn. Leichtere Arbeit kostet weniger Kraft, oder kauf dir Energie.'
       : ch >= 2 ? 'Größeres Rätsel heißt mehr Lohn, kostet aber mehr Kraft. Ohne Tipp und ohne Fehler gibt es den vollen Lohn.'
       : 'Schwerere Arbeit heißt größeres Rätsel und mehr Lohn. Ohne Tipp und ohne Fehler gibt es den vollen Lohn.';
     jobs.showModal();

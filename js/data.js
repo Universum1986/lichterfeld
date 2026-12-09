@@ -69,6 +69,30 @@
   ];
   D.foods = (s) => ((s.chapter || 1) >= 2 ? D.FOOD_LATER : D.FOOD);
 
+  // Energie (Spieler 09.12.2026: „Es muss auch eine Möglichkeit geben nur Energie zu kaufen“): nur Kraft, kein Satt.
+  // Etwa eine halbe Münze je Kraft, mehr als eine Nacht Schlaf (gratis) und mehr als Essen (dort kommt Kraft nebenbei), aber deutlich weniger als der Lohnverlust
+  // bei Erschöpfung (unter 30 Kraft nur 75 % Lohn): ein Kauf lohnt sich knapp, wenn man kurz unter der Grenze liegt, und macht Kraft nicht zum Nebenthema.
+  // Bild: Thermoskanne (img/iso/ding_thermos.webp) mit Blitz-Marke. Ab Kapitel 2 größere Mengen, weil die Arbeit mehr Kraft kostet.
+  D.ENERGY = [
+    { id: 'kaffee', name: 'Kaffee aus der Kanne', price: 5, kraft: 10 },
+    { id: 'kaffee_stark', name: 'Starker Kaffee', price: 9, kraft: 20 },
+  ];
+  D.ENERGY_LATER = [
+    { id: 'espresso', name: 'Kaffee vom Herd', price: 8, kraft: 15 },
+    { id: 'drink', name: 'Energydrink', price: 15, kraft: 30 },
+  ];
+  D.energies = (s) => ((s.chapter || 1) >= 2 ? D.ENERGY_LATER : D.ENERGY);
+  D.energy = (id) => byId(D.ENERGY, id) || byId(D.ENERGY_LATER, id);
+  // Energie kaufen: Münzen ab, Kraft hinauf (höchstens 100), Satt bleibt. Gibt die gewonnene Kraft zurück, 0 wenn es nicht geht (zu wenig Münzen oder Kraft schon voll).
+  // Zählt nicht als Essen: die Tagesaufgabe „Iss etwas Warmes“ bleibt offen.
+  D.buyEnergy = function (s, e) {
+    if (!e || s.coins < e.price || s.kraft >= 100) return 0;
+    const before = s.kraft;
+    s.coins -= e.price;
+    s.kraft = Math.min(100, s.kraft + e.kraft);
+    return s.kraft - before;
+  };
+
   // ---------- Kapitel 1: Besitz (unverändert) ----------
   D.GOODS = [
     { id: 'schuhe', name: 'Feste Schuhe', price: 25, text: 'Damit kannst du Zeitungen austragen. Das bringt mehr als Flaschen.' },
