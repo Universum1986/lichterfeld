@@ -70,16 +70,17 @@
   D.foods = (s) => ((s.chapter || 1) >= 2 ? D.FOOD_LATER : D.FOOD);
 
   // Energie (Spieler 09.12.2026: „Es muss auch eine Möglichkeit geben nur Energie zu kaufen“): nur Kraft, kein Satt.
-  // Etwa eine halbe Münze je Kraft, mehr als eine Nacht Schlaf (gratis) und mehr als Essen (dort kommt Kraft nebenbei), aber deutlich weniger als der Lohnverlust
-  // bei Erschöpfung (unter 30 Kraft nur 75 % Lohn): ein Kauf lohnt sich knapp, wenn man kurz unter der Grenze liegt, und macht Kraft nicht zum Nebenthema.
+  // Etwa eine Münze je Kraft: teurer als eine Nacht Schlaf (gratis), je Kraft aber noch besser als Essen (dort kommt Kraft nebenbei).
+  // Zuerst war es etwa eine halbe Münze je Kraft; Spieler am 09.12.2026: „Energie soll das doppelte kosten wie jetzt“, darum verdoppelt.
+  // Gegen den Lohnabzug bei Erschöpfung (unter 30 Kraft nur 75 % Lohn) lohnt der Kauf jetzt erst ab Kapitel 3 (Abzug dort 25 bis 92 Münzen gegen 16 bis 30 für die Energie); in Kapitel 1 und 2 (Abzug 3 bis 15) lohnt er dafür nicht mehr. Sonst vor allem eine Versicherung gegen den Zusammenbruch.
   // Bild: Thermoskanne (img/iso/ding_thermos.webp) mit Blitz-Marke. Ab Kapitel 2 größere Mengen, weil die Arbeit mehr Kraft kostet.
   D.ENERGY = [
-    { id: 'kaffee', name: 'Kaffee aus der Kanne', price: 5, kraft: 10 },
-    { id: 'kaffee_stark', name: 'Starker Kaffee', price: 9, kraft: 20 },
+    { id: 'kaffee', name: 'Kaffee aus der Kanne', price: 10, kraft: 10 },
+    { id: 'kaffee_stark', name: 'Starker Kaffee', price: 18, kraft: 20 },
   ];
   D.ENERGY_LATER = [
-    { id: 'espresso', name: 'Kaffee vom Herd', price: 8, kraft: 15 },
-    { id: 'drink', name: 'Energydrink', price: 15, kraft: 30 },
+    { id: 'espresso', name: 'Kaffee vom Herd', price: 16, kraft: 15 },
+    { id: 'drink', name: 'Energydrink', price: 30, kraft: 30 },
   ];
   D.energies = (s) => ((s.chapter || 1) >= 2 ? D.ENERGY_LATER : D.ENERGY);
   D.energy = (id) => byId(D.ENERGY, id) || byId(D.ENERGY_LATER, id);
