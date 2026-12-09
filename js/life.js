@@ -36,6 +36,7 @@
     const img = $('storyPic');
     img.hidden = !pic;
     if (pic) img.src = pic; else img.removeAttribute('src');
+    img.classList.toggle('camp', !!pic && pic.indexOf('/lager_') !== -1); // Lagerbild: Bogen, Decke und Kerze liegen weiter unten als ein Haus
     story.classList.toggle('has-pic', !!pic);
     const kick = $('storyKicker');
     kick.hidden = !kicker;
@@ -1151,14 +1152,28 @@
     LF.sound('night');
     $('nightText').textContent = 'Tag ' + save.day;
     night.classList.add('show');
-    setTimeout(() => {
-      render();
-      setTimeout(() => {
-        night.classList.remove('show');
-        LF.setZeit('morgen');
-        setTimeout(() => morning(info), 350);
-      }, 1150);
-    }, 600);
+    const t0 = Date.now();
+    let t1, t2, rendered = false, ended = false;
+    const draw = () => { if (!rendered) { rendered = true; render(); } };
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      draw();
+      night.removeEventListener('click', skip);
+      night.classList.remove('show');
+      LF.setZeit('morgen');
+      setTimeout(() => morning(info), 350);
+    };
+    // Tippen überspringt den Mondmoment (nicht in der ersten Dreiviertelsekunde: ein Doppeltippen auf „Schlafen gehen“ soll ihn nicht verschlucken).
+    function skip() {
+      if (Date.now() - t0 < 750) return;
+      clearTimeout(t1);
+      clearTimeout(t2);
+      end();
+    }
+    night.addEventListener('click', skip);
+    t1 = setTimeout(draw, 600);
+    t2 = setTimeout(end, 1750);
   }
 
   function morning(info) {
@@ -1233,7 +1248,7 @@
     create.close();
     render();
     tell('Unter der Brücke', 'Es ist noch dunkel. Über dir rauscht der Verkehr, neben dir der Fluss. Du hast einen Karton, eine dünne Jacke und leere Taschen.\n\nAm Ufer liegen Pfandflaschen, jede bringt ein paar Münzen. Heute musst du etwas essen. Und irgendwann willst du hier raus.',
-      [{ label: 'Aufstehen', primary: true, pick: () => { story.close(); LF.afterIntro(); } }]);
+      [{ label: 'Aufstehen', primary: true, pick: () => { story.close(); LF.afterIntro(); } }], 'img/iso/lager_1.jpg', 'Kapitel 1');
   });
 
   LF.startLife = function () {
