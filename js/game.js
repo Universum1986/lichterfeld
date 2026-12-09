@@ -62,6 +62,8 @@
     // Die Brustbilder img/brust_*.webp (frühere Fassung) bleiben liegen, werden aber nicht mehr gezeigt.
     // Auf #play gesetzt, damit auch die Anleitung unter dem Brett das Ding zeigen kann.
     $('play').style.setProperty('--kopf', 'url(img/job_' + job.id + '.webp)');
+    // Grund: die Szene, die das Lager gerade zeigt (09.12.2026), weich gezeichnet.
+    $('play').style.setProperty('--bg', 'url(' + LF.puzzleBg() + ')');
     const seed = stored ? stored.seed : LF.jobSeed(job);
     // Schwierigkeit je Kapitel (Spieler 07.12.2026 bei Level 1 Tag 5: „noch viel zu schwer … viel einfacher“):
     // Stufen aus LichtGen.rate – Kapitel 1 nur „hier ist nur noch ein Feld frei“, später langsam mehr Denken.
@@ -86,12 +88,58 @@
     won = false;
     running = false;
     buildBoard();
+    setupCrew();
     els.level.textContent = job.name;
     els.size.textContent = "Tag " + save.day + " · " + n + " × " + n;
     say("");
     render(true);
     storeBoard();
   };
+
+  // ---------- Arbeitsplatz unter dem Brett (09.12.2026) ----------
+  // Figur (und Hund) wie im Lager; sie freuen sich über ein richtiges Licht, zucken bei einem Fehler, jubeln beim Sieg.
+  // Daneben der Lohn, wie er jetzt stünde (sinkt mit jedem Fehler); Ding und Lohn kommen aus dem Job.
+  const crew = $('wbCrew');
+  let payShown = -1;
+  const imgTag = (cls, src, ersatz, style) => '<img class="' + cls + '" src="' + src + '" alt="" draggable="false"' +
+    (ersatz ? ' onerror="this.onerror=null;this.src=\'' + ersatz + '\'"' : '') + (style ? ' style="' + style + '"' : '') + '>';
+  function setupCrew() {
+    const w = LF.workFigure();
+    crew.className = 'wb-crew';
+    crew.style.setProperty('--s', w.scale.toFixed(3));
+    crew.style.setProperty('--dr', w.dogRatio.toFixed(3));
+    crew.innerHTML = imgTag('wb-fig', w.fig, w.figErsatz) + (w.dog ? imgTag('wb-dog', w.dog, w.dogErsatz) : '') + '<i class="wb-pop" id="wbPop"></i>';
+    $('wbThing').src = 'img/job_' + job.id + '.webp';
+    payShown = -1;
+  }
+  // kind: happy (kurz), hurt (kurz), cheer (bleibt), sad (bleibt)
+  const POP = { happy: '★', hurt: '!', cheer: '★', sad: '…' };
+  function react(kind) {
+    if (!crew) return;
+    crew.classList.remove('happy', 'hurt', 'cheer', 'sad');
+    void crew.offsetWidth;
+    crew.classList.add(kind);
+    const pop = $('wbPop');
+    if (pop) pop.textContent = POP[kind] || '';
+    if (kind === 'happy' || kind === 'hurt') {
+      const c = crew;
+      setTimeout(() => { if (c === crew) c.classList.remove(kind); }, 900);
+    }
+  }
+  function showPay() {
+    const el = $('wbAmount');
+    if (!el || !job) return;
+    if (lost) return;
+    const v = LF.payFor(job, Math.max(1, starsNow()));
+    if (v === payShown) return;
+    const down = payShown >= 0 && v < payShown;
+    payShown = v;
+    el.textContent = v;
+    if (down) {
+      const box = $('wbPay');
+      box.classList.remove('drop'); void box.offsetWidth; box.classList.add('drop');
+    }
+  }
 
   // Abnutzung des Bretts je Lebensstufe (Spieler 06.12.2026: „am Anfang ist das Brett noch abgefuckt und brüchig
   // und wird dann immer besser“): 1 Straße, 2 Bruchbude stark bzw. etwas abgenutzt, ab 3 Wohnung heil.
@@ -154,7 +202,7 @@
         if (!jt && !jb && !jl && !jr) ts.transform = 'translate(' + ((q[0] - 0.5) * 2.4 * w).toFixed(2) + 'px,' + ((q[1] - 0.5) * 2.4 * w).toFixed(2) + 'px) rotate(' + ((q[2] - 0.5) * 5 * w).toFixed(2) + 'deg)';
         const k = Math.floor(q[5] * 4);
         if (q[4] < 0.28 * w && outer[k]) ts.clipPath = CHIPS[k](Math.round(18 + q[6] * 22), Math.round(14 + q[0] * 24));
-        if (q[5] < 0.3 * w) {
+        if (q[5] < 0.16 * w) { // 09.12.2026: weniger Sprünge in den Kacheln (vorher 0,3), sie wirkten wie Kratzer
           const k = document.createElement('span');
           k.className = 'crack k' + (1 + Math.floor(q[6] * 3));
           k.style.transform = 'rotate(' + Math.floor(q[1] * 4) * 90 + 'deg)';
@@ -231,6 +279,7 @@
     const s = starsNow();
     els.stars.innerHTML = '★'.repeat(s) + '<i>' + '★'.repeat(3 - s) + '</i>';
     els.stars.setAttribute('aria-label', s + ' von 3 Sternen möglich');
+    showPay();
     const lv = $('lives');
     if (lv) {
       lv.innerHTML = '<b>' + '♥'.repeat(Math.max(0, lives)) + '</b><i>' + '♥'.repeat(LIVES - Math.max(0, lives)) + '</i>';
@@ -345,6 +394,7 @@
     LF.sound('light');
     LF.buzz([10, 30, 14]);
     popCell(i, 'yay', 800);
+    react('happy'); // vor commit: ist es das letzte Licht, ersetzt der Jubel in win() es gleich
     commit([[i, prev]]);
     coachDone(0); coachDone(1);
   }
@@ -356,7 +406,7 @@
     if ((prev + 1) % 3 === LIGHT && !isSol(i)) { wrongLight(i); return; }
     cells[i] = (prev + 1) % 3;
     LF.sound(cells[i] === LIGHT ? 'light' : cells[i] === MARK ? 'mark' : 'clear');
-    if (cells[i] === LIGHT) LF.buzz(10);
+    if (cells[i] === LIGHT) { LF.buzz(10); react('happy'); }
     commit([[i, prev]]);
     if (cells[i] === MARK) coachDone(0);
     if (cells[i] === LIGHT) { coachDone(0); coachDone(1); }
@@ -368,12 +418,13 @@
     wrong.add(i);
     lives--;
     running = true;
+    react('hurt');
     LF.sound('bad');
     LF.buzz([30, 40, 30]);
     flash(i);
     coachDone(0); coachDone(1);
     if (lives <= 0) { render(); lose(); return; }
-    say('Falsch, hier gehört kein Licht hin. Ein Leben weniger (noch ' + lives + ').', 3500);
+    say('Falsch! Ein Leben weniger (noch ' + lives + ').', 3500);
     render();
     storeBoard();
     const lv = $('lives');
@@ -388,17 +439,22 @@
     board.classList.add('lost');
     els.undo.disabled = els.hint.disabled = els.reset.disabled = true;
     say('Keine Leben mehr.');
+    react('sad');
     save.board = null;
     save.phase = 'abend';
     LF.persist();
     const j = job;
     setTimeout(() => {
       if (job !== j || $('play').hidden) return;
+      winClear();
+      els.win.classList.add('lost');
       $('winTitle').textContent = 'Schicht verloren';
       $('winText').textContent = 'Drei falsche Lichter. Heute gibt es keinen Lohn, der Tag ist vorbei.';
-      $('winStars').innerHTML = [1, 2, 3].map((k) => '<span style="--k:' + k + '">★</span>').join('');
+      $('winStars').innerHTML = starsHtml(0);
       $('winAmount').textContent = '+0';
-      $('winGoal').textContent = 'Morgen ist ein neuer Tag. Zeit, etwas zu essen.';
+      $('winProg').hidden = true;
+      winStage(j, true);
+      winNotes([{ kind: 'plain', text: 'Morgen ist ein neuer Tag. Zeit, etwas zu essen.' }]);
       els.win.showModal();
     }, 1200);
   }
@@ -448,7 +504,7 @@
     for (let i = 0; i < cells.length; i++) {
       if (cells[i] === MARK && isSol(i)) {
         flash(i);
-        say('Dieses Kreuz ist falsch – hier kann ein Licht stehen.', 4000);
+        say('Falsches Kreuz: hier kann ein Licht stehen.', 4000);
         render();
         storeBoard();
         return;
@@ -480,6 +536,84 @@
     flash(i);
   }
 
+  // ---------- Siegfenster (09.12.2026): Bühne mit Figur, Hund und Job-Ding, Sterne, Lohn, Weg zum Ziel ----------
+  // Der Hintergrund der Bühne ist dieselbe weiche Szene wie hinter dem Rätsel; Figur und Hund sind die aus dem Lager.
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.4 1.3-6.7-5-4.7 6.8-.8z"/></svg>';
+  const starsHtml = (k) => [1, 2, 3].map((i) => '<span class="' + (i <= k ? 'on' : '') + '" style="--k:' + i + '">' + STAR + '</span>').join('');
+  let winFx = []; // Zeitgeber des Siegfensters; beim Schließen alle löschen, damit nichts nachläuft
+  const later = (fn, ms) => winFx.push(setTimeout(fn, ms));
+  function winClear() {
+    winFx.forEach(clearTimeout);
+    winFx = [];
+    document.querySelectorAll('#winStage .rain').forEach((e) => e.remove());
+  }
+  function winStage(j, sad) {
+    const w = LF.workFigure();
+    const stage = $('winStage');
+    stage.style.setProperty('--bg', 'url(' + LF.puzzleBg() + ')');
+    stage.style.setProperty('--s', w.scale.toFixed(3));
+    stage.style.setProperty('--dr', w.dogRatio.toFixed(3));
+    stage.className = 'win-stage' + (sad ? ' sad' : '');
+    stage.innerHTML = '<i class="win-rays"></i><span class="win-ground"></span>' +
+      imgTag('win-thing', 'img/job_' + j.id + '.webp') +
+      imgTag('win-fig', w.fig, w.figErsatz) + (w.dog ? imgTag('win-dog', w.dog, w.dogErsatz) : '') +
+      (sad ? '' : '<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i><i class="sp s4"></i><i class="sp s5"></i>');
+  }
+  function winNotes(list) {
+    const ul = $('winNotes');
+    ul.textContent = '';
+    list.forEach((n) => {
+      const li = document.createElement('li');
+      li.className = n.kind;
+      if (n.img) {
+        const im = document.createElement('img');
+        im.src = n.img; im.alt = ''; im.draggable = false;
+        im.onerror = () => im.remove();
+        li.appendChild(im);
+      }
+      const sp = document.createElement('span');
+      sp.textContent = n.text;
+      li.appendChild(sp);
+      ul.appendChild(li);
+    });
+  }
+  // Weg zum Kapitelziel: Balken startet beim alten Stand und füllt sich beim Öffnen bis zum neuen. Gibt den neuen Stand in % zurück.
+  function winProgress(before) {
+    const g = LF.goalInfo();
+    const box = $('winProg');
+    box.hidden = !g;
+    if (!g) return null;
+    const pct = (v) => Math.max(0, Math.min(100, Math.round(v / g.price * 100)));
+    $('winProgName').textContent = g.name;
+    $('winProgNum').textContent = Math.min(g.have, g.price) + ' / ' + g.price;
+    $('winProgFill').style.width = pct(before) + '%';
+    $('winProgLeft').textContent = g.have >= g.price ? 'Genug für das Ziel! Im Lager kannst du es kaufen.' : 'Noch ' + (g.price - g.have) + ' Münzen';
+    box.classList.toggle('ready', g.have >= g.price);
+    return pct(g.have);
+  }
+  function countUp(el, to, prefix, ms) {
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms);
+      el.textContent = prefix + Math.round(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1 && els.win.open) requestAnimationFrame(step); else el.textContent = prefix + to;
+    };
+    requestAnimationFrame(step);
+  }
+  function coinRain() {
+    const stage = $('winStage');
+    if (!stage || !els.win.open) return;
+    for (let i = 0; i < 12; i++) {
+      const c = document.createElement('i');
+      c.className = 'coin rain';
+      c.style.left = (6 + Math.random() * 88).toFixed(1) + '%';
+      c.style.animationDelay = (Math.random() * 0.7).toFixed(2) + 's';
+      c.style.animationDuration = (1.1 + Math.random() * 0.7).toFixed(2) + 's';
+      stage.appendChild(c);
+    }
+    later(() => stage.querySelectorAll('.rain').forEach((e) => e.remove()), 2600);
+  }
+
   // ---------- Sieg ----------
   function win() {
     won = true;
@@ -499,8 +633,11 @@
     board.classList.add("won");
     els.undo.disabled = els.hint.disabled = els.reset.disabled = true;
     say("");
+    react('cheer');
     LF.sound("win");
     LF.buzz([20, 60, 20]);
+    winClear();
+    els.win.classList.remove('lost');
 
     $("winTitle").textContent = stars === 3 ? "Saubere Arbeit!" : "Schicht geschafft!";
     let text = j.name + ", fertig in " + LF.fmtTime(elapsed) + ".";
@@ -510,27 +647,36 @@
     if (j.perkSatt) text += " Dazu gab es Brot: Satt +" + j.perkSatt + ".";
     if (kraftCost) text += " Die Schicht hat Kraft gekostet: −" + kraftCost + ".";
     $("winText").textContent = text;
-    $("winStars").innerHTML = [1, 2, 3].map((k) => "<span class=\"" + (k <= stars ? "on" : "") + "\" style=\"--k:" + k + "\">★</span>").join("");
-    $("winAmount").textContent = "+" + pay;
+    $("winStars").innerHTML = starsHtml(stars);
+    $("winAmount").textContent = "+0"; // zählt beim Öffnen hoch
     const lvl = LF.jobLevel(j);
-    $("winGoal").textContent = lvl > levelBefore
-      ? "Mehr Erfahrung: Diese Arbeit bringt ab jetzt 10 % mehr."
-      : "Der Tag ist vorbei. Zeit, etwas zu essen.";
-    if (extra.daily) $("winGoal").textContent += "\nTagesaufgabe geschafft: +" + extra.daily;
+    // Hinweise unter dem Lohn (früher ein Textblock „winGoal“): Erfahrung, Tagesaufgabe, Fundstück mit Bild, Tagesende.
+    const notes = [];
+    if (lvl > levelBefore) notes.push({ kind: "up", text: "Mehr Erfahrung: Diese Arbeit bringt ab jetzt 10 % mehr." });
+    if (extra.daily) notes.push({ kind: "daily", text: "Tagesaufgabe geschafft: +" + extra.daily });
     if (extra.find) {
-      $("winGoal").textContent += "\nGefunden: " + extra.find.name + " (" + extra.count + " von 6)";
+      notes.push({ kind: "find", img: "img/iso/fund_" + extra.find.id + ".webp", text: "Gefunden: " + extra.find.name + " (" + extra.count + " von 6)" });
       if (extra.album) {
-        $("winGoal").textContent += "\nAlbum voll! +" + LF.data.ALBUM_BONUS + " Münzen";
+        notes.push({ kind: "daily", text: "Album voll! +" + LF.data.ALBUM_BONUS + " Münzen" });
         LF.pendingStory = { title: "Das Album ist voll", text: "Du legst die sechs Fundstücke nebeneinander auf den Karton: Murmel, Schlüssel, Münze, Muschel, Zinnsoldat, Postkarte. Pavel pfeift durch die Zähne. „Da kenne ich jemanden am Markt, der sammelt so was. Der freut sich.“\n\nDer Sammler legt dir " + LF.data.ALBUM_BONUS + " Münzen hin und lässt dich alles behalten." };
       }
     }
+
+    notes.push({ kind: "plain", text: "Der Tag ist vorbei. Zeit, etwas zu essen." });
+    winNotes(notes);
+    winStage(j, false);
+    const pctAfter = winProgress(before);
 
     LF.showCoins(before);
     setTimeout(() => {
       if (!won || job !== j || $("play").hidden) { LF.showCoins(); return; }
       els.win.showModal();
       [1, 2, 3].forEach((k) => { if (k <= stars) setTimeout(() => LF.sound("star"), 150 + k * 220); });
-      setTimeout(() => LF.flyCoins($("winCoins"), before, els.win), 1000);
+      // Nacheinander: Münzregen, Lohn zählt hoch, Balken zum Ziel füllt sich, Münzen fliegen zur Anzeige.
+      later(coinRain, 450);
+      later(() => countUp($("winAmount"), pay, "+", 700), 700);
+      later(() => { if (pctAfter !== null) $("winProgFill").style.width = pctAfter + "%"; }, 900);
+      later(() => LF.flyCoins($("winCoins"), before, els.win), 1000);
     }, 1000);
   }
 
@@ -539,7 +685,7 @@
     LF.showCoins();
     LF.showHome();
   });
-  els.win.addEventListener("close", () => LF.showCoins());
+  els.win.addEventListener("close", () => { LF.showCoins(); winClear(); });
 
   // ---------- Eingabe: einmal tippen = Kreuz an/aus, zweimal schnell = Licht, Wischen setzt oder löscht Kreuze ----------
   let drag = null;

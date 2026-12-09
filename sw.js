@@ -1,8 +1,8 @@
 // Offline-Speicher für Lichterfeld. NICHT von Hand ändern: wird von tools/offline_bauen.js geschrieben.
-// Fassung 9048da05e351, 328 Dateien, 20.5 MB.
+// Fassung 24dbdd855252, 352 Dateien, 20.5 MB.
 // Code, Stil und Seite: erst aus dem Netz (höchstens 3 s warten), sonst aus dem Speicher.
 // Bilder: aus dem Speicher, sonst aus dem Netz.
-const VERSION = '9048da05e351';
+const VERSION = '24dbdd855252';
 const CACHE = 'lichterfeld-' + VERSION;
 const FILES = [
   "index.html",
@@ -146,6 +146,30 @@ const FILES = [
   "img/iso/aussen_lichthaus.jpg",
   "img/iso/aussen_villa.jpg",
   "img/iso/aussen_wohnung.jpg",
+  "img/iso/bg_haus_1.jpg",
+  "img/iso/bg_haus_2.jpg",
+  "img/iso/bg_haus_3.jpg",
+  "img/iso/bg_haus_4.jpg",
+  "img/iso/bg_haus_5.jpg",
+  "img/iso/bg_lager_1.jpg",
+  "img/iso/bg_lager_2.jpg",
+  "img/iso/bg_lager_3.jpg",
+  "img/iso/bg_villa_1.jpg",
+  "img/iso/bg_villa_2.jpg",
+  "img/iso/bg_villa_3.jpg",
+  "img/iso/bg_villa_4.jpg",
+  "img/iso/bg_villa_5.jpg",
+  "img/iso/bg_wohnung_1.jpg",
+  "img/iso/bg_wohnung_2.jpg",
+  "img/iso/bg_wohnung_3.jpg",
+  "img/iso/bg_wohnung_4.jpg",
+  "img/iso/bg_wohnung_5.jpg",
+  "img/iso/bg_zimmer_1.jpg",
+  "img/iso/bg_zimmer_2.jpg",
+  "img/iso/bg_zimmer_3.jpg",
+  "img/iso/bg_zimmer_4.jpg",
+  "img/iso/bg_zimmer_5.jpg",
+  "img/iso/bg_zimmer_6.jpg",
   "img/iso/ding_broetchen.webp",
   "img/iso/ding_eintopf.webp",
   "img/iso/ding_essen.webp",

@@ -111,11 +111,14 @@
     return '<img class="dog" src="' + dogSrc(dogIndex()) + '" alt="" draggable="false" style="left:' + pctX(left) + ';bottom:' + pctY(bottom) + ';height:' + pctY(DOGS[dogIndex()].h) + '">';
   }
   // Kapitel 1 im Look „Isometrisch“: Figur steht (alt, nach dem Kleiderkauf sauber), Hund liegt; Höhen nach echten Maßen.
+  // Kleidungsstufe im Look „Isometrisch“: Kapitel 3 nach dem Kauf „Feine Kleidung“ die feine Fassung; Kapitel 4 mit Ledertasche; Kapitel 5 dazu der Stockschirm.
+  // Eigene Funktionen, damit auch das Rätsel (LF.workFigure, 09.12.2026) dieselbe Figur zeigt wie das Lager.
+  const isoLevel = () => (save.owned.fein && save.owned.tasche ? (save.owned.schirm ? 'schirm' : 'tasche') : save.owned.fein ? 'fein' : save.owned.kleidung ? 'sauber' : 'alt');
+  const isoLevelErsatz = (lvl) => (lvl === 'schirm' ? 'tasche' : lvl === 'tasche' ? 'fein' : lvl === 'alt' ? 'alt' : 'sauber');
   function isoFigImg(right, bottom, h) {
     const look = lookIndex();
-    // Kapitel 3: nach dem Kauf „Feine Kleidung“ die feine Fassung; Kapitel 4: mit Ledertasche; Kapitel 5: dazu der Stockschirm.
-    const lvl = save.owned.fein && save.owned.tasche ? (save.owned.schirm ? 'schirm' : 'tasche') : save.owned.fein ? 'fein' : save.owned.kleidung ? 'sauber' : 'alt';
-    const ersatz = lvl === 'schirm' ? 'tasche' : lvl === 'tasche' ? 'fein' : lvl === 'alt' ? 'alt' : 'sauber';
+    const lvl = isoLevel();
+    const ersatz = isoLevelErsatz(lvl);
     return '<img class="fig" src="' + isoFigSrc(look, lvl) + '" alt="" draggable="false"' + fallback(isoFigSrc(look, ersatz)) +
       ' style="right:' + pctX(right) + ';bottom:' + pctY(bottom) + ';height:' + pctY(Math.round(h * standScale())) + '">';
   }
@@ -571,6 +574,40 @@
     s += '</div><div class="tint ' + (eve ? 'eve' : 'morn') + '"></div>';
     return s;
   }
+
+  // ---------- Für das Rätsel und das Siegfenster (09.12.2026: „Rätsel-Bildschirm in die Welt holen“) ----------
+  // Hintergrund: die Szene, die das Lager gerade zeigt, als winziges weiches Bild (tools/hintergruende_bauen.js).
+  LF.puzzleBg = function () {
+    const ch = chapterNo();
+    let name = 'lager_' + (save.owned.zelt ? 3 : save.owned.schlafsack ? 2 : 1);
+    if (ch >= 2) {
+      const list = ISO_HOME[Math.max(2, Math.min(5, ch))];
+      name = list[Math.min(list.length - 1, D.homeStage(save))].bg.replace(/^img\/iso\//, '').replace(/\.jpg$/, '');
+    }
+    return 'img/iso/bg_' + name + '.jpg';
+  };
+  // Figur und Hund wie im Lager (gleiche Kleidung, Hund erst nach dem Hund-Ereignis). dogRatio: Hundehöhe im Verhältnis zur Figur,
+  // wie im Lager (Figur 600 px = 170 cm, Hund isoStandH px); scale: Körpergröße der Figur im Verhältnis zu 170 cm.
+  LF.workFigure = function () {
+    const look = lookIndex();
+    const lvl = isoLevel();
+    const d = dogIndex();
+    return {
+      fig: isoFigSrc(look, lvl), figErsatz: isoFigSrc(look, isoLevelErsatz(lvl)), scale: standScale(),
+      dog: save.flags.hund ? isoDogStandSrc(d) : null, dogErsatz: dogSrc(d),
+      dogRatio: (DOGS[d].isoStandH || DOGS[d].isoH * 1.3) / (600 * standScale()),
+    };
+  };
+  // Ziel des laufenden Kapitels: Name, Preis, bisheriger Stand (null nach dem Finale).
+  LF.goalInfo = function () {
+    if (chapterNo() === 1) {
+      const g = D.GOODS.find((x) => x.id === 'zimmer');
+      return { name: g.name, price: g.price, have: save.coins };
+    }
+    if (save.flags.finale) return null;
+    const g = D.chapter(save).goal;
+    return { name: g.name, price: g.price, have: save.coins };
+  };
 
   // Kurzes Aufleuchten der Figur, wenn sie neue Kleidung bekommt.
   function shineFigure() {

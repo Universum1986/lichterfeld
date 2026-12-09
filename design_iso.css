@@ -324,3 +324,161 @@ html:has(#home:not([hidden])), body:has(#home:not([hidden])) { height: 100%; ove
 .firm-big img { max-height: 150px; max-width: 100%; object-fit: contain; }
 #firmaDialog .primary { width: 100%; margin: 6px 0; }
 .win-goal { white-space: pre-line; }
+
+/* ---------- 09.12.2026: Rätsel-Bildschirm in die Welt holen (Spieler: „Ja, mit 1 und 2“) ----------
+   Grund, Brettkontur und Farben stehen in puzzle.css (Schleier über der weichen Szene des Lagers). Hier: Kopf, Hinweis, Arbeitsplatz, Siegfenster. */
+#play .levelinfo { min-width: 0; flex: 1 1 auto; }
+#play #levelLabel { font-size: clamp(16px, 5.2vw, 21px); line-height: 1.1; color: var(--text); text-wrap: balance; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+#play .sub { color: var(--muted); font-weight: 700; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55); }
+/* Meldungen unter dem Brett als Sprechblase wie die Anleitung, damit sie auf der bunten Szene lesbar bleiben */
+#play .message:empty { min-height: 0; }
+#play .message:not(.coach):not(:empty) {
+  align-self: center; max-width: 340px; min-height: 0; padding: 7px 14px; border-radius: 14px;
+  background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink);
+  color: var(--text); font-size: 14px; font-weight: 700; line-height: 1.3;
+  display: flex; align-items: center; justify-content: center;
+}
+/* Auf hohen Handys (dort zeigt sich der Arbeitsplatz) bleibt die Zeile für eine einzeilige Meldung frei, sonst springen Figur und Lohnkarte
+   bei jeder Meldung kleiner und wieder größer. Auf kürzeren Bildschirmen ist der Arbeitsplatz ohnehin aus, dort zählt jeder Pixel. */
+@media (min-height: 760px) {
+  #play .message, #play .message:empty { min-height: 40px; }
+}
+
+/* Arbeitsplatz unter dem Brett: nimmt nur den freien Platz (flex), Größen nach dessen Höhe (cqh). Unter 96 px Höhe verschwindet er. */
+#play .workbench { flex: 1 1 0; min-height: 0; container: wb / size; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 6px; pointer-events: none; }
+@container wb (max-height: 96px) { #play .workbench .wb-crew, #play .workbench .wb-pay { display: none; } }
+#play .wb-crew { --fb: min(calc((100cqh - 8px) / 1.1), 168px); position: relative; display: flex; align-items: flex-end; gap: 0; margin-bottom: 2px; }
+#play .wb-crew::before { content: ""; position: absolute; left: -6px; right: -6px; bottom: -4px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(60, 40, 20, 0.3), transparent 70%); }
+#play .wb-fig, #play .wb-dog { position: relative; display: block; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 3px 2px rgba(40, 24, 10, 0.28)); animation: wbBreathe 3.6s ease-in-out infinite; }
+#play .wb-fig { height: calc(var(--fb) * var(--s, 1)); }
+#play .wb-dog { height: calc(var(--fb) * var(--s, 1) * var(--dr, 0.4)); margin-left: -4px; animation-duration: 3s; animation-delay: 0.6s; }
+#play .wb-pop {
+  position: absolute; left: 4px; top: -8px; min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items: center; border-radius: 13px;
+  background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); font: 800 15px/1 var(--round); color: var(--gold-text); opacity: 0; z-index: 2;
+}
+#play .wb-crew.happy .wb-fig { animation: wbHop 0.55s ease-out; }
+#play .wb-crew.happy .wb-dog { animation: wbHop 0.55s ease-out 0.08s; }
+#play .wb-crew.hurt .wb-fig { animation: wbHurt 0.5s ease-out; filter: drop-shadow(0 3px 2px rgba(40, 24, 10, 0.28)) drop-shadow(0 0 6px rgba(226, 70, 60, 0.9)); }
+#play .wb-crew.hurt .wb-dog { animation: wbHurt 0.5s ease-out 0.05s; }
+#play .wb-crew.cheer .wb-fig { animation: wbCheer 0.62s ease-in-out infinite; }
+#play .wb-crew.cheer .wb-dog { animation: wbCheer 0.52s ease-in-out infinite 0.1s; }
+#play .wb-crew.sad .wb-fig, #play .wb-crew.sad .wb-dog { animation: none; filter: grayscale(0.55) drop-shadow(0 3px 2px rgba(40, 24, 10, 0.28)); }
+#play .wb-crew.sad .wb-fig { rotate: -3deg; translate: 0 3px; }
+#play .wb-crew.happy .wb-pop, #play .wb-crew.cheer .wb-pop { animation: wbPop 0.9s ease-out forwards; }
+#play .wb-crew.hurt .wb-pop { color: var(--bad); animation: wbPop 0.9s ease-out forwards; }
+#play .wb-crew.sad .wb-pop { color: var(--muted); animation: wbPop 1.4s ease-out forwards; }
+@keyframes wbBreathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
+@keyframes wbHop {
+  0% { translate: 0 0; scale: 1 1; }
+  28% { translate: 0 -16px; scale: 0.97 1.05; }
+  55% { translate: 0 0; scale: 1.04 0.95; }
+  75% { translate: 0 -4px; scale: 1 1; }
+  100% { translate: 0 0; scale: 1 1; }
+}
+@keyframes wbCheer { 0%, 100% { translate: 0 0; } 40% { translate: 0 -18px; } 70% { translate: 0 0; } }
+@keyframes wbHurt { 0%, 100% { translate: 0 0; } 15% { translate: -7px 0; } 30% { translate: 6px 0; } 45% { translate: -5px 0; } 60% { translate: 4px 0; } 80% { translate: -2px 0; } }
+@keyframes wbPop {
+  0% { opacity: 0; translate: 0 6px; scale: 0.5; }
+  20% { opacity: 1; translate: 0 -4px; scale: 1.15; }
+  70% { opacity: 1; translate: 0 -8px; scale: 1; }
+  100% { opacity: 0; translate: 0 -14px; scale: 1; }
+}
+/* Lohnkarte: Job-Ding (leuchtet wie auf dem Brett) und der Lohn, wie er jetzt stünde; sinkt mit jedem Fehler */
+#play .wb-pay { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; margin: 0 0 6px; background: var(--cream); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); }
+#play .wb-thing { width: 58px; height: 58px; object-fit: contain; display: block; flex: none; filter: drop-shadow(0 0 1.5px #fff6dc) drop-shadow(0 0 6px rgba(255, 196, 90, 0.95)) drop-shadow(0 3px 3px rgba(40, 20, 10, 0.3)); }
+#play .wb-pay-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+#play .wb-pay-text small { font: 800 11px/1 var(--round); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#play .wb-pay-text b { display: flex; align-items: center; gap: 6px; font: 800 28px/1 var(--round); color: var(--gold-text); font-variant-numeric: tabular-nums; }
+#play .wb-pay-text .coin { width: 22px; height: 22px; vertical-align: 0; }
+#play .wb-pay.drop b { animation: wbDrop 0.55s ease-out; }
+@keyframes wbDrop { 0% { color: var(--bad); scale: 1.25; } 100% { scale: 1; } }
+
+/* ---------- Siegfenster: Creme mit Kontur wie alle Fenster, oben eine Bühne ---------- */
+#winDialog { padding: 14px 16px 16px; max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; }
+.win-stage {
+  position: relative; height: 156px; margin: 0 0 10px; border: 2.5px solid var(--ink); border-radius: 18px; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(251, 241, 220, 0.45), rgba(251, 241, 220, 0.1) 55%, rgba(251, 241, 220, 0.3)),
+    var(--bg, none) 50% 50% / cover no-repeat,
+    linear-gradient(180deg, #a9d2e6, #d6e6c0);
+}
+.win-rays {
+  position: absolute; left: 50%; top: 44%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 232, 150, 0.75) 0 9deg, rgba(255, 232, 150, 0) 9deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 64%); mask: radial-gradient(circle, #000 10%, transparent 64%);
+  animation: winSpin 18s linear infinite;
+}
+.win-ground { position: absolute; left: 6%; right: 6%; bottom: 4px; height: 16px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(60, 40, 20, 0.32), transparent 70%); }
+.win-thing {
+  position: absolute; left: 50%; top: 44%; width: 92px; height: 92px; margin: -46px 0 0 -46px; object-fit: contain;
+  filter: drop-shadow(0 0 2px #fff6dc) drop-shadow(0 0 12px rgba(255, 200, 90, 1)) drop-shadow(0 4px 4px rgba(40, 20, 10, 0.3));
+  animation: winFloat 2.2s ease-in-out infinite, winPopIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.win-fig, .win-dog { position: absolute; bottom: 10px; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 3px 2px rgba(40, 24, 10, 0.3)); }
+.win-fig { left: 12%; height: calc(110px * var(--s, 1)); animation: wbCheer 0.7s ease-in-out infinite; }
+.win-dog { right: 11%; height: calc(110px * var(--s, 1) * var(--dr, 0.4)); animation: wbCheer 0.6s ease-in-out infinite 0.12s; }
+.win-stage .sp { position: absolute; width: 12px; height: 12px; background: #ffe27a; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; animation: winTwinkle 1.7s ease-in-out infinite; }
+.win-stage .s1 { left: 24%; top: 16%; animation-delay: 0.1s; }
+.win-stage .s2 { left: 70%; top: 14%; animation-delay: 0.6s; width: 9px; height: 9px; }
+.win-stage .s3 { left: 40%; top: 66%; animation-delay: 1s; width: 8px; height: 8px; }
+.win-stage .s4 { left: 84%; top: 52%; animation-delay: 0.4s; }
+.win-stage .s5 { left: 10%; top: 48%; animation-delay: 1.2s; width: 9px; height: 9px; }
+.win-stage .coin.rain { position: absolute; top: -22px; width: 16px; height: 16px; margin: 0; animation: winFall 1.4s cubic-bezier(0.4, 0.1, 0.7, 1) both; }
+/* verlorene Schicht: Ding grau, Figur hängt, keine Strahlen */
+.win-stage.sad .win-rays { display: none; }
+.win-stage.sad .win-thing { animation: winPopIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both; filter: grayscale(1) opacity(0.75) drop-shadow(0 4px 4px rgba(40, 20, 10, 0.3)); }
+.win-stage.sad .win-fig { animation: none; filter: grayscale(0.55) drop-shadow(0 3px 2px rgba(40, 24, 10, 0.3)); rotate: -3deg; }
+.win-stage.sad .win-dog { animation: none; filter: grayscale(0.55) drop-shadow(0 3px 2px rgba(40, 24, 10, 0.3)); }
+@keyframes winSpin { to { rotate: 360deg; } }
+@keyframes winFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes winPopIn { 0% { scale: 0; } 100% { scale: 1; } }
+@keyframes winTwinkle { 0%, 100% { opacity: 0; scale: 0.4; } 50% { opacity: 1; scale: 1.2; } }
+@keyframes winFall { 0% { translate: 0 0; rotate: 0deg; opacity: 1; } 85% { opacity: 1; } 100% { translate: 0 190px; rotate: 540deg; opacity: 0; } }
+/* Sterne: Mittlerer größer und höher, jeder mit Kontur */
+.win-stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; font-size: 0; letter-spacing: 0; margin: 0 0 6px; }
+.win-stars span { display: block; line-height: 0; }
+.win-stars span svg { width: 48px; height: 48px; fill: var(--cream-3); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; display: block; }
+.win-stars span:nth-child(2) { translate: 0 -8px; }
+.win-stars span:nth-child(2) svg { width: 60px; height: 60px; }
+.win-stars span.on svg { fill: var(--gold); filter: drop-shadow(0 0 7px rgba(255, 205, 90, 0.8)); }
+#winDialog h2 { margin: 2px 0 6px; }
+#winDialog #winText { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+#winDialog .win-coins { font-size: 30px; padding: 6px 20px 6px 12px; margin: 0 0 12px; box-shadow: 0 3px 0 var(--ink); }
+#winDialog .win-coins .coin { width: 28px; height: 28px; }
+#winDialog.lost .win-coins { display: none; }
+/* Weg zum Kapitelziel */
+.win-prog { margin: 0 0 10px; padding: 9px 12px 8px; background: var(--cream-2); border: 2px solid var(--ink); border-radius: 14px; text-align: left; }
+.win-prog[hidden] { display: none; }
+.win-prog-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 14px; color: var(--text); }
+.win-prog-head b { font-family: var(--round); font-weight: 800; }
+.win-prog-head span { font-weight: 800; color: var(--gold-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.win-prog .bar { display: block; height: 12px; border-radius: 6px; overflow: hidden; }
+.win-prog .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--gold), #f0c25e); transition: width 1.1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.win-prog small { display: block; margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+.win-prog.ready { background: #fff4d6; }
+.win-prog.ready small { color: var(--leaf-deep); font-weight: 800; }
+/* Hinweise: Tagesaufgabe und Erfahrung als Marken, Fundstück mit Bild, Tagesende als leise Zeile */
+.win-notes { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.win-notes:empty { display: none; }
+.win-notes li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: var(--cream-2); border: 2px solid var(--ink-soft); text-align: left; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.win-notes li.daily { background: #fff1c9; border-color: var(--ink); color: var(--gold-text); }
+.win-notes li.daily::before { content: "★"; color: var(--gold); text-shadow: 0 1px 0 var(--ink); flex: none; }
+.win-notes li.up { background: #e7f1d2; border-color: var(--leaf-deep); color: var(--leaf-deep); }
+.win-notes li.up::before { content: "▲"; flex: none; }
+.win-notes li.find img { width: 34px; height: 34px; object-fit: contain; flex: none; margin: -4px 0; }
+.win-notes li.plain { background: none; border: 0; padding: 0; justify-content: center; text-align: center; font-weight: 600; font-size: 13.5px; color: var(--muted); }
+/* Kurze Bildschirme (z. B. 640 px hoch): Bühne und Sterne etwas kleiner, damit das Fenster ohne Scrollen passt */
+@media (max-height: 700px) {
+  .win-stage { height: 128px; margin-bottom: 8px; }
+  .win-fig { height: calc(92px * var(--s, 1)); }
+  .win-dog { height: calc(92px * var(--s, 1) * var(--dr, 0.4)); }
+  .win-thing { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
+  .win-stars span svg { width: 40px; height: 40px; }
+  .win-stars span:nth-child(2) svg { width: 50px; height: 50px; }
+  #winDialog .win-coins { font-size: 26px; margin-bottom: 8px; }
+  #winDialog #winText { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #play .wb-fig, #play .wb-dog, .win-rays, .win-thing, .win-fig, .win-dog, .win-stage .sp, .win-stage .coin.rain { animation: none !important; }
+  .win-stage .sp { display: none; }
+}

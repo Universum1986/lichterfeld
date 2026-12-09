@@ -6,17 +6,29 @@
    abgeplatzt, gesprungen) setzt buildBoard() in game.js, hier stehen Farben, Rahmen und Untergrund je Stufe. */
 
 #play {
-  --p-text: #4a3442;
-  --p-muted: #8d7682;
-  --p-card: #fffdf9;
-  --p-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 6px 16px rgba(92, 60, 52, 0.12);
+  /* 09.12.2026: dieselben Farben wie das Lager (braune Tinte, Creme) statt Pflaume und Grau. --ink kommt jetzt aus design_iso.css. */
+  --p-text: var(--text);
+  --p-muted: var(--muted);
+  --p-card: var(--cream);
+  --p-shadow: 0 3px 0 var(--ink);
   --p-gold: #cf9230;
-  --ink: rgba(60, 36, 42, 0.62);
   color: var(--p-text);
   isolation: isolate;
   gap: 10px;
 }
-#play::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #f6f0e8; }
+/* Grund: die Szene, die das Lager gerade zeigt, weich gezeichnet (img/iso/bg_<Szene>.jpg aus tools/hintergruende_bauen.js; game.js setzt --bg).
+   Darüber ein heller Schleier, damit Brett, Knöpfe und Schrift ruhig stehen. Fehlt das Bild, bleibt der Himmel über der Wiese. */
+#play::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(251, 241, 220, 0.5) 0%, rgba(251, 241, 220, 0.18) 38%, rgba(251, 241, 220, 0.34) 100%),
+    var(--bg, none) 50% 50% / cover no-repeat,
+    linear-gradient(180deg, #a9d2e6 0%, #c7e2e0 38%, #d6e6c0 70%, #d9e7b8 100%);
+}
 
 /* ---------- Kopf ---------- */
 #play .round { background: var(--p-card); color: var(--p-text); border: 0; box-shadow: var(--p-shadow); font-size: 24px; }
@@ -84,7 +96,7 @@
   border: 0;
   border-radius: 22px;
   background: #fffdf9;
-  box-shadow: 0 10px 28px rgba(92, 60, 52, 0.14);
+  box-shadow: 0 5px 0 var(--ink), 0 14px 24px rgba(60, 44, 20, 0.2);
   position: relative;
 }
 #play .board.master { outline: 3px solid #e9b65c; outline-offset: 3px; }
@@ -152,29 +164,24 @@
 
 /* =====================  Stufen  ===================== */
 
-/* 1 Straße: Betonboden mit Flecken, Brett aus alter, gesprungener Pressspanplatte, Kacheln lose und verblasst */
-#play[data-stufe="1"]::before {
-  background:
-    radial-gradient(40% 25% at 18% 30%, rgba(90, 80, 66, 0.1), transparent 70%),
-    radial-gradient(30% 20% at 80% 70%, rgba(90, 80, 66, 0.12), transparent 70%),
-    radial-gradient(25% 15% at 60% 15%, rgba(120, 100, 70, 0.08), transparent 70%),
-    linear-gradient(180deg, #d6cfc4, #c6bdb0);
-}
+/* 1 Straße: Brett aus alter, gesprungener Pressspanplatte, Kacheln lose und verblasst (Grund: siehe #play::before).
+   Seit 09.12.2026 haben alle Bretter die dunkelbraune Kontur mit Unterkante wie die Karten im Lager; die Füllung wurde um die Kontur schmaler (9 → 6 px). */
 #play[data-stufe="1"] .board {
   border-radius: 8px 14px 9px 12px;
-  padding: 9px;
+  padding: 6px;
   background:
     radial-gradient(circle at 20% 30%, rgba(60, 40, 20, 0.18) 0 1px, transparent 1.5px) 0 0 / 7px 9px,
     radial-gradient(circle at 70% 60%, rgba(255, 240, 210, 0.15) 0 1px, transparent 1.5px) 0 0 / 11px 8px,
     linear-gradient(160deg, #a88b67, #94785a);
-  box-shadow: 0 10px 24px rgba(60, 44, 30, 0.28), inset 0 0 0 2px rgba(60, 40, 22, 0.25), inset 0 0 22px rgba(60, 40, 22, 0.35);
+  box-shadow: 0 5px 0 var(--ink), 0 12px 22px rgba(60, 44, 30, 0.28), inset 0 0 22px rgba(60, 40, 22, 0.35);
 }
-/* durchgehender Riss und ein Stück Klebeband über dem Brett */
+/* durchgehender Riss und ein Stück Klebeband am Brett; seit 09.12.2026 UNTER den Kacheln (z-index −1, Brett ist isoliert):
+   der Riss zeigt sich nur noch in den Fugen und am Rand und läuft nicht mehr als Strich über die Farbfelder. */
 #play[data-stufe="1"] .board::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: -1;
   pointer-events: none;
   border-radius: inherit;
   background:
@@ -183,60 +190,44 @@
     linear-gradient(rgba(236, 226, 196, 0.7), rgba(236, 226, 196, 0.7)) -2px 72% / 15px 44px no-repeat;
 }
 #play[data-stufe="1"] .tile { filter: saturate(0.72) sepia(0.2) brightness(var(--fade, 1)); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(40, 24, 10, 0.35); }
-#play[data-stufe="1"] .rule-chip, #play[data-stufe="1"] .stats, #play[data-stufe="1"] .round, #play[data-stufe="1"] .coins,
-#play[data-stufe="1"] .region-track, #play[data-stufe="1"] .actions button .ico { background: #f1ebe1; }
-#play[data-stufe="1"] .region-track { background: #f1ebe1; }
 
-/* 2 Bruchbude: verblasste Tapete, Brett aus alten Holzbrettern mit Nägeln, Kacheln etwas schief */
-#play[data-stufe="2"]::before {
-  background:
-    repeating-linear-gradient(90deg, rgba(150, 120, 90, 0.06) 0 18px, transparent 18px 36px),
-    radial-gradient(50% 30% at 75% 20%, rgba(120, 90, 60, 0.1), transparent 70%),
-    linear-gradient(180deg, #e6dccb, #d9cdb9);
-}
+/* 2 Bruchbude: Brett aus alten Holzbrettern mit Nägeln, Kacheln etwas schief */
 #play[data-stufe="2"] .board {
   border-radius: 12px;
-  padding: 9px;
+  padding: 6px;
   background:
-    radial-gradient(circle at 9px 9px, #8c857c 0 2px, transparent 2.5px),
-    radial-gradient(circle at calc(100% - 9px) 9px, #8c857c 0 2px, transparent 2.5px),
-    radial-gradient(circle at 9px calc(100% - 9px), #8c857c 0 2px, transparent 2.5px),
-    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #8c857c 0 2px, transparent 2.5px),
+    radial-gradient(circle at 3.5px 3.5px, #8c857c 0 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - 3.5px) 3.5px, #8c857c 0 1.5px, transparent 2px),
+    radial-gradient(circle at 3.5px calc(100% - 3.5px), #8c857c 0 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - 3.5px) calc(100% - 3.5px), #8c857c 0 1.5px, transparent 2px),
     repeating-linear-gradient(0deg, rgba(60, 36, 18, 0.3) 0 1.5px, transparent 1.5px 40px),
     repeating-linear-gradient(90deg, rgba(255, 240, 220, 0.05) 0 1px, transparent 1px 9px),
     linear-gradient(180deg, #8e6845, #7a5636);
-  box-shadow: 0 10px 24px rgba(60, 40, 24, 0.28), inset 0 0 16px rgba(40, 22, 8, 0.35);
+  box-shadow: 0 5px 0 var(--ink), 0 12px 22px rgba(60, 40, 24, 0.28), inset 0 0 16px rgba(40, 22, 8, 0.35);
 }
 #play[data-stufe="2"] .tile { filter: saturate(0.88) sepia(0.08) brightness(var(--fade, 1)); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(40, 24, 10, 0.3); }
 
 /* 3 Wohnung: sauber, hell, weißes Brett (Grundform) */
-#play[data-stufe="3"]::before { background: linear-gradient(180deg, #f8f3ec, #f1e9df); }
 
-/* 4 Haus: warmes Creme, Brett aus poliertem Nussholz mit Messingrand */
-#play[data-stufe="4"]::before { background: radial-gradient(80% 50% at 50% 0%, #fbf4e8, #efe3d1); }
+/* 4 Haus: Brett aus poliertem Nussholz mit Messingrand (Messing seit 09.12.2026 innen, außen die braune Kontur) */
 #play[data-stufe="4"] .board {
-  padding: 9px;
+  padding: 6px;
   background:
     repeating-linear-gradient(97deg, rgba(255, 220, 170, 0.06) 0 3px, transparent 3px 12px),
     linear-gradient(160deg, #6b432a, #4c2d1b);
-  box-shadow: 0 0 0 2px #c99a4a, 0 14px 30px rgba(76, 45, 27, 0.32), inset 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 5px 0 var(--ink), 0 14px 26px rgba(76, 45, 27, 0.3), inset 0 0 0 2px #c99a4a, inset 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 #play[data-stufe="4"] .tile { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.32), 0 1px 2px rgba(20, 10, 4, 0.45); }
 
-/* 5 Villa: Elfenbein mit warmem Licht, Brett aus weißem Marmor mit Goldrand, Kacheln mit Glanz */
-#play[data-stufe="5"]::before {
-  background:
-    radial-gradient(70% 40% at 50% 0%, rgba(255, 226, 160, 0.4), transparent 70%),
-    linear-gradient(180deg, #fbf7ef, #f2eadc);
-}
+/* 5 Villa: Brett aus weißem Marmor mit Goldrand (innen), Kacheln mit Glanz */
 #play[data-stufe="5"] .board {
-  padding: 9px;
+  padding: 6px;
   background:
     linear-gradient(125deg, transparent 30%, rgba(150, 140, 130, 0.13) 31%, transparent 33%),
     linear-gradient(55deg, transparent 60%, rgba(150, 140, 130, 0.1) 61%, transparent 62.5%),
     linear-gradient(160deg, transparent 75%, rgba(150, 140, 130, 0.1) 76%, transparent 77%),
     linear-gradient(180deg, #ffffff, #f3efe9);
-  box-shadow: 0 0 0 2px #d9ab55, 0 0 0 5px #fffaf0, 0 0 0 6px rgba(217, 171, 85, 0.5), 0 16px 34px rgba(120, 86, 40, 0.2);
+  box-shadow: 0 5px 0 var(--ink), 0 14px 26px rgba(120, 86, 40, 0.22), inset 0 0 0 2px #d9ab55, inset 0 0 0 4px #fffaf0, inset 0 0 0 5px rgba(217, 171, 85, 0.5);
 }
 #play[data-stufe="5"] .tile { background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 42%); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12), inset 0 2px 0 rgba(255, 255, 255, 0.45); }
 #play[data-stufe="5"] .region-track { box-shadow: 0 -1px 0 #d9ab55; }
@@ -245,13 +236,7 @@
 #play .rule-bar { margin-top: auto; }
 #play .actions { margin-top: auto; margin-bottom: 6px; }
 
-/* Siegfenster erscheint über dem hellen Brett: ebenfalls hell */
-#winDialog { background: #fffdf9; color: #4a3442; border: 0; box-shadow: 0 30px 80px rgba(60, 40, 30, 0.35); }
-#winDialog::backdrop { background: rgba(70, 50, 40, 0.35); }
-#winDialog p, #winDialog .win-goal { color: #8d7682; }
-#winDialog .win-stars span { color: rgba(74, 52, 66, 0.16); }
-#winDialog .win-stars span.on { color: #e0a032; text-shadow: 0 2px 10px rgba(224, 160, 50, 0.45); }
-#winDialog .win-coins { background: #f6eee3; color: #b07a22; box-shadow: none; }
+/* Siegfenster: seit 09.12.2026 im Stil der übrigen Fenster (Creme mit brauner Kontur) und mit Bühne; Regeln in design_iso.css. */
 
 /* ---------- Spielstein: die eigene Figur als Brustbild (Kopf und Oberkörper), von hinten warm angeleuchtet ---------- */
 #play .cell .light {
@@ -429,7 +414,9 @@
    Brett reicht bis 4 px an den Bildschirmrand (Bildschirm hat 14 px Innenabstand), dünnerer Rahmen, engere Abstände.
    Kennt man die Anleitung, fallen die Regel-Kärtchen weg (Regeln unter „?“). Auf 390 × 664 dann 382 px statt 314. */
 #play { gap: 6px; }
-#play .board { margin-inline: 0; align-self: center; padding: 5px; width: min(calc(100% + 20px), 100svh - 350px + 64px); }
+#play .board { margin-inline: 0; align-self: center; padding: 3px; width: min(calc(100% + 20px), 100svh - 350px + 64px); }
+/* Kontur um alle Bretter wie um die Karten im Lager (09.12.2026); isolation: Riss und Klebeband der Straße liegen unter den Kacheln. */
+#play .board { border: 3.5px solid var(--ink); isolation: isolate; }
 #play.kenner .rule-bar { display: none; }
 #play.kenner .board { width: min(calc(100% + 20px), 100svh - 282px); }
 #play:has(.message.coach) .board { width: min(100%, 100svh - 390px); min-width: 230px; }

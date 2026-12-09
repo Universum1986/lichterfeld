@@ -85,6 +85,16 @@
 
     <p class="message" id="message" aria-live="polite"></p>
 
+    <!-- Arbeitsplatz unter dem Brett (09.12.2026): Figur (und Hund) reagieren auf Licht und Fehler, daneben der Lohn.
+         Nimmt nur den freien Platz; auf kleinen Handys verschwindet er (puzzle-Stil: container „wb“). -->
+    <div class="workbench" id="workbench" aria-hidden="true">
+      <div class="wb-crew" id="wbCrew"></div>
+      <div class="wb-pay" id="wbPay">
+        <img class="wb-thing" id="wbThing" alt="" draggable="false">
+        <span class="wb-pay-text"><small>Lohn heute</small><b><i class="coin"></i><span id="wbAmount">0</span></b></span>
+      </div>
+    </div>
+
     <nav class="actions">
       <button id="undoBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="lbl">Zurück</span></button>
       <button id="hintBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1.2 1.6 1.2 2.5h5.6c0-.9.4-1.7 1.2-2.5A6 6 0 0 0 12 3z"/></svg><span class="lbl">Tipp</span></button>
@@ -145,11 +155,18 @@
   </dialog>
 
   <dialog id="winDialog">
+    <!-- Bühne (09.12.2026): Szene als Hintergrund, Job-Ding im Strahlenkranz, Figur und Hund jubeln; game.js füllt sie -->
+    <div class="win-stage" id="winStage" aria-hidden="true"></div>
     <div class="win-stars" id="winStars"></div>
     <h2 id="winTitle">Schicht geschafft!</h2>
     <p id="winText"></p>
     <div class="win-coins" id="winCoins"><i class="coin"></i><span id="winAmount">+0</span></div>
-    <p class="win-goal" id="winGoal"></p>
+    <div class="win-prog" id="winProg" hidden>
+      <div class="win-prog-head"><b id="winProgName"></b><span id="winProgNum"></span></div>
+      <span class="bar"><i id="winProgFill"></i></span>
+      <small id="winProgLeft"></small>
+    </div>
+    <ul class="win-notes" id="winNotes"></ul>
     <button class="primary" id="winPrimary">Feierabend</button>
   </dialog>
 
