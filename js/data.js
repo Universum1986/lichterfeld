@@ -535,8 +535,8 @@
   D.STAGES = ['alt', 'sauber', 'fein', 'tasche', 'schirm'];
   D.STAGE_GOOD = { sauber: 'kleidung', fein: 'fein', tasche: 'tasche', schirm: 'schirm' };
   D.LOOKS = [
-    { id: 'muetze', name: 'Strickmütze', price: 90, ch: 2, text: 'Dicke Wolle mit einer kleinen Bommel. Die Ohren bleiben warm.' },
-    { id: 'regen', name: 'Regenmantel', price: 140, ch: 2, text: 'Wasserdicht, mit Kapuze und glänzenden Gummistiefeln. Regen darf kommen.' },
+    { id: 'muetze', name: 'Strickmütze', price: 90, ch: 1, text: 'Dicke Wolle mit einer kleinen Bommel. Die Ohren bleiben warm.' },
+    { id: 'regen', name: 'Regenmantel', price: 140, ch: 1, text: 'Wasserdicht, mit Kapuze und glänzenden Gummistiefeln. Regen darf kommen.' },
     { id: 'sommer', name: 'Sommerlook', price: 260, ch: 3, text: 'Strohhut und luftiges Leinenhemd. Fast wie Urlaub.' },
     { id: 'leder', name: 'Lederjacke', price: 380, ch: 3, text: 'Schwarzes Leder mit silbernem Reißverschluss. Wer sie trägt, wirkt cool.' },
     { id: 'winter', name: 'Wintermantel', price: 700, ch: 4, text: 'Dick und lang, mit weichem Kragen. Hier friert niemand.' },

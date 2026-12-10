@@ -220,7 +220,8 @@
   let wanderRun = 0;
   // Figur und Kleidung mit Schrittbildern ("<Nummer>_<Stufe>").
   // Seit 07.12.2026 alle 9 Figuren in alt und sauber (Spieler „Ja, übertragen“); fehlt ein Bild, geht die Figur wie früher ohne Schritte.
-  const STEP_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [n + '_alt', n + '_sauber']);
+  // Seit 10.12.2026 auch Strickmütze und Regenmantel (die einzigen Looks, die es in Kapitel 1 und 2 gibt, wo gegangen wird).
+  const STEP_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [n + '_alt', n + '_sauber', n + '_muetze', n + '_regen']);
   function startWander(scene, cfg) {
     const run = ++wanderRun;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -247,6 +248,7 @@
     // (img/iso/figur_<n>_<stufe>_geht_a|b.webp, gleiche Größe und Fußpunkt wie das Standbild), wechselt das Bild beim Gehen
     // Stand → Schritt A → Stand → Schritt B. Das Bild schaut nach links; nach rechts gehend wird es gespiegelt.
     const standSrcNow = fig.getAttribute('src');
+    const mr0 = fig.style.marginRight; // Looks: negativer Rand für den Überstand (isoFigImg), beim Gehen erhalten
     const stepKey = (standSrcNow.match(/figur_(\d+)_(\w+)\.webp$/) || []).slice(1).join('_');
     const steps = STEP_FRAMES.indexOf(stepKey) >= 0 ? ['a', 'b'].map((k) => { const im = new Image(); im.src = standSrcNow.replace('.webp', '_geht_' + k + '.webp'); return im; }) : null;
     async function walkTo(target) {
@@ -264,7 +266,7 @@
         const w0 = fig.offsetWidth, hgt = fig.offsetHeight;
         const frames = [steps[0], null, steps[1], null].map((im) => ({
           src: im ? im.src : standSrcNow,
-          mr: im ? ((w0 - hgt * im.naturalWidth / im.naturalHeight) / 2).toFixed(1) + 'px' : '',
+          mr: im ? 'calc(' + (mr0 || '0px') + ' + ' + ((w0 - hgt * im.naturalWidth / im.naturalHeight) / 2).toFixed(1) + 'px)' : mr0,
         }));
         let n = 0;
         const show = () => { fig.src = frames[n].src; fig.style.marginRight = frames[n].mr; };
@@ -274,7 +276,7 @@
       const anim = fig.animate([{ translate: px(pos) }, { translate: px(to) }],
         { duration: dist / 0.26, easing: 'linear', fill: 'forwards' });
       await anim.finished.catch(() => {});
-      if (stepTimer) { clearInterval(stepTimer); fig.src = standSrcNow; fig.style.marginRight = ''; fig.classList.remove('stepping'); if (!target) fig.style.scale = ''; }
+      if (stepTimer) { clearInterval(stepTimer); fig.src = standSrcNow; fig.style.marginRight = mr0; fig.classList.remove('stepping'); if (!target) fig.style.scale = ''; }
       fig.classList.remove('walking');
       pos = to;
     }
