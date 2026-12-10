@@ -24,6 +24,8 @@
   const ZEIT_FARBE = { morgen: '#f6c7a4', tag: '#a9d2e6', abend: '#e7a56e', nacht: '#0b0e2c' };
   LF.setZeit = function (z) {
     document.body.dataset.zeit = z;
+    // Musik folgt der Tageszeit: Morgen = Tag, Tag = Rätsel (nur bei der Arbeit gesetzt), Abend und Nacht = Abend.
+    if (LF.music) LF.music.scene(z === 'morgen' ? 'tag' : z === 'tag' ? 'raetsel' : 'abend');
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute('content', ZEIT_FARBE[z] || ZEIT_FARBE.tag);
   };

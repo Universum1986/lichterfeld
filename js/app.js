@@ -43,7 +43,15 @@
   function syncSound() {
     $('soundBtn').textContent = save.sound ? 'Ton und Vibration: an' : 'Ton und Vibration: aus';
     $('soundBtn').setAttribute('aria-pressed', String(!!save.sound));
+    $('musicBtn').textContent = save.music !== false ? 'Musik: an' : 'Musik: aus';
+    $('musicBtn').setAttribute('aria-pressed', String(save.music !== false));
   }
+  $('musicBtn').addEventListener('click', () => {
+    save.music = save.music === false;
+    LF.persist();
+    syncSound();
+    if (LF.music) LF.music.sync();
+  });
   function openHelp() {
     syncSound();
     help.showModal();

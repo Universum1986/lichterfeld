@@ -35,6 +35,7 @@
     firma: null,      // eigene Firma: { id, level, since, ev, once }
     eventDay: 0,      // Tag, an dem schon ein Erlebnis am Morgen beantwortet wurde
     sound: true,
+    music: true,      // Hintergrundmusik (10.12.2026), eigener Schalter neben Ton und Vibration
     seenHelp: false,
     coach: 0,         // Anleitung im Rätsel: Schritt 0..3, 4 = fertig (game.js COACH)
   };
