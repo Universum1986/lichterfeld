@@ -165,6 +165,7 @@
     <p class="how"><strong>Lohn:</strong> <span class="gold">★★★</span> ohne Fehler und ohne Tipp bringt den vollen Lohn,
       <span class="gold">★★</span> (ein Fehler) 80 %, <span class="gold">★</span> (zwei Fehler oder Tipp) 60 %.</p>
     <button class="toggle" id="soundBtn" aria-pressed="true">Ton und Vibration: an</button>
+    <button class="toggle" id="langBtn" type="button">Sprache</button>
     <button class="primary" id="helpClose">Verstanden</button>
   </dialog>
 
@@ -215,12 +216,24 @@
     <button class="ghost" id="buyClose">Schließen</button>
   </dialog>
 
-  <script src="js/generator.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/life.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/app.js"></script>
+  <!-- Sprache (10.12.2026): Deutsch aus js/, Englisch aus js/en/ (erzeugt von tools/sprache.js). Ohne Wahl: Handy auf Deutsch → Deutsch, sonst Englisch. -->
+  <script>
+    (function () {
+      var KEY = 'lichterfeld-lang', lang = null;
+      try { lang = localStorage.getItem(KEY); } catch (e) {}
+      if (lang !== 'de' && lang !== 'en') lang = /^de/i.test(navigator.language || 'de') ? 'de' : 'en';
+      window.LF_LANG = lang;
+      document.documentElement.lang = lang;
+      var b = document.getElementById('langBtn');
+      if (b) {
+        b.textContent = lang === 'en' ? 'Language: English · Deutsch' : 'Sprache: Deutsch · English';
+        b.addEventListener('click', function () { try { localStorage.setItem(KEY, lang === 'en' ? 'de' : 'en'); } catch (e) {} location.reload(); });
+      }
+      var dir = lang === 'en' ? 'js/en/' : 'js/';
+      var s = lang === 'en' ? ['en/html'] : [];
+      s = s.concat(['generator', 'store', 'data', 'audio', 'life', 'game', 'app']);
+      for (var i = 0; i < s.length; i++) document.write('<script src="' + (s[i] === 'en/html' ? 'js/en/html' : dir + s[i]) + '.js"><\/script>');
+    })();
+  </script>
 </body>
 </html>

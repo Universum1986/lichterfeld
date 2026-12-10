@@ -685,7 +685,7 @@
     const pct = Math.max(0, Math.min(100, Math.round((save.coins / price) * 100)));
     let sub;
     if (ready) sub = 'Genug Münzen! Tippe zum Kaufen.';
-    else if (st === 'later') sub = (left > 0 ? 'Noch ' + left + ' Münzen und erst ' : 'Erst ') + '„' + D.prevOf(g).name + '“ kaufen';
+    else if (st === 'later') sub = (left > 0 ? 'Noch ' + left + ' Münzen und erst „' : 'Erst „') + D.prevOf(g).name + '“ kaufen';
     else sub = 'Noch ' + left + ' Münzen';
     goal.dataset.good = g.id;
     goal.classList.toggle('ready', ready);
@@ -854,7 +854,7 @@
 
   // ---------- Tagesaufgabe, Fundstücke, Bank, Firma (08.12.2026, Plan_Wirtschaft_und_Kapitel1.md) ----------
   // Bilder (img/iso/fund_*, anteil_*, firma_*, geld_bank) kommen später; fehlt eins, fällt es sauber weg (onerror) oder ein Ersatzzeichen bleibt.
-  const fmt1 = (v) => v.toFixed(1).replace('.', ',');
+  const fmt1 = (v) => (window.LF_LANG === 'en' ? v.toFixed(1) : v.toFixed(1).replace('.', ','));
   const imgOpt = (src, cls) => '<img class="' + (cls || '') + '" src="' + src + '" alt="" draggable="false" onerror="this.remove()">';
   // Einkleiden (09.12.2026, Wunsch Spieler: „man soll auch seinen Charakter einkleiden können mit Geld“): Kleiderschrank mit Anprobe.
   // Die Figur zeigt sich in jeder Stufe (alt, sauber, fein, mit Ledertasche, mit Stockschirm); gekauft wird mit denselben Gütern und Preisen
